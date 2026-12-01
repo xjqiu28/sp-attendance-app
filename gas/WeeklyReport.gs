@@ -180,7 +180,8 @@ function getReportSheetUrl(reportSheet) {
 /**
  * Each roster person's hours for every day of weekRange (Monday-
  * Friday) plus their week total and over-cap flag — what both the
- * report tab and the email are built from.
+ * report tab and the email are built from. Also each day's first
+ * sign-in and last sign-out (dailyTimes), which only the email shows.
  */
 function buildWeeklyTotalsResults(sheet, weekRange) {
   const columnIndexes = getColumnIndexes(sheet);
@@ -220,11 +221,13 @@ function buildWeeklyTotalsResults(sheet, weekRange) {
     }
 
     const dailyHours = []; // one entry per weekday, null if no recorded hours that day
+    const dailyTimes = []; // one { signIn, signOut } per weekday, null if no entry that day
     let weekTotal = 0;
 
     weekDateStrings.forEach((dateString) => {
       const dateColumnIndex = columnIndexes[dateString];
       let hoursForDay = null;
+      let timesForDay = null;
 
       if (dateColumnIndex !== undefined) {
         const cellValue = row[dateColumnIndex];
@@ -235,10 +238,22 @@ function buildWeeklyTotalsResults(sheet, weekRange) {
           if (attendanceData && typeof attendanceData['total hour worked decimal'] === 'number') {
             hoursForDay = attendanceData['total hour worked decimal'];
           }
+
+          // "sign in time" is the day's first sign-in and "sign out time"
+          // its last sign-out (see buildAttendanceData, AttendanceLogic.gs).
+          if (attendanceData && attendanceData['sign in time']) {
+            timesForDay = {
+              signIn: formatReportTime(attendanceData['sign in time']),
+              signOut: attendanceData['sign out time']
+                ? formatReportTime(attendanceData['sign out time'])
+                : null,
+            };
+          }
         }
       }
 
       dailyHours.push(hoursForDay);
+      dailyTimes.push(timesForDay);
 
       if (hoursForDay !== null) {
         weekTotal += hoursForDay;
@@ -256,6 +271,7 @@ function buildWeeklyTotalsResults(sheet, weekRange) {
     results.push({
       name: name,
       dailyHours: dailyHours,
+      dailyTimes: dailyTimes,
       weekTotal: weekTotal,
       maxWeeklyHours: maxWeeklyHours,
       overCap: overCap,
@@ -263,6 +279,19 @@ function buildWeeklyTotalsResults(sheet, weekRange) {
   });
 
   return results;
+}
+
+/**
+ * A stored "M/d/yyyy h:mm:ss a" time as just "h:mm a" for the email.
+ * Falls back to the raw text rather than throwing, so one hand-edited
+ * cell can't stop the whole weekly email from going out.
+ */
+function formatReportTime(dateTimeText) {
+  try {
+    return formatTimeOfDayText(dateTimeText);
+  } catch (error) {
+    return String(dateTimeText);
+  }
 }
 
 /**
@@ -363,9 +392,11 @@ function writeWeeklyTotalsReport(weekRange, results) {
 
 /**
  * Emails a summary of this week's report to recipient (the Friday
- * auto-report passes TIMESHEET_REPORT_EMAIL, Config.gs) — anyone over
- * their weekly hour cap is called out, since the director dashboard's
- * Weekly tab is where those actually get approved (WeekApprovals.gs).
+ * auto-report passes TIMESHEET_REPORT_EMAIL, Config.gs): each person's
+ * first sign-in and last sign-out for every day, plus their week
+ * total. Anyone over their weekly hour cap is called out, since the
+ * director dashboard's Weekly tab is where those actually get approved
+ * (WeekApprovals.gs).
  * Includes a link to the report when reportUrl is given — the shared
  * standalone copy (shareReportCopy), since recipients can't open the
  * attendance spreadsheet itself. Does nothing if the recipient is
@@ -381,12 +412,28 @@ function emailWeeklyTimesheet(weekRange, results, recipient, reportUrl) {
   const endLabel = Utilities.formatDate(weekRange.weekEnd, timeZone, 'M/d/yyyy');
   const overCapResults = results.filter((result) => result.overCap);
 
+  const dayHeadersHtml = WEEKDAY_LABELS.map((label, index) => {
+    const day = new Date(weekRange.weekStart);
+    day.setDate(day.getDate() + index);
+    return `<th>${label}<br>${Utilities.formatDate(day, timeZone, 'M/d')}</th>`;
+  }).join('');
+
   const rowsHtml = results
     .map((result) => {
       const rowStyle = result.overCap ? ' style="color:#c62828;font-weight:bold;"' : '';
       const overCapText = result.overCap ? `Yes (cap: ${result.maxWeeklyHours})` : '';
+      const dayCellsHtml = result.dailyTimes
+        .map((times) => {
+          if (!times) {
+            return '<td></td>';
+          }
 
-      return `<tr${rowStyle}><td>${result.name}</td><td>${result.weekTotal.toFixed(
+          const signOutText = times.signOut || 'no sign-out';
+          return `<td style="white-space:nowrap;">${times.signIn} - ${signOutText}</td>`;
+        })
+        .join('');
+
+      return `<tr${rowStyle}><td>${result.name}</td>${dayCellsHtml}<td>${result.weekTotal.toFixed(
         2
       )}</td><td>${overCapText}</td></tr>`;
     })
@@ -404,7 +451,7 @@ function emailWeeklyTimesheet(weekRange, results, recipient, reportUrl) {
     ${reportUrl ? `<p><a href="${reportUrl}">Open the full report</a></p>` : ''}
     ${overCapNotice}
     <table border="1" cellpadding="6" cellspacing="0" style="border-collapse: collapse;">
-      <tr><th>Name</th><th>Total Hours</th><th>Over Cap</th></tr>
+      <tr><th>Name</th>${dayHeadersHtml}<th>Total Hours</th><th>Over Cap</th></tr>
       ${rowsHtml}
     </table>
   `;
