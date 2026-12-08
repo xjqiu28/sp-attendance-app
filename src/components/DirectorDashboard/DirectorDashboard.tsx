@@ -201,6 +201,7 @@ export default function DirectorDashboard({ names, namesLoading, namesLoadFailed
           loading={workHoursLoading}
           error={workHoursError}
           onSaveWorkHours={handleSaveWorkHours}
+          onSaveMaxWeeklyHours={handleSaveMaxWeeklyHours}
           onAddStaff={handleAddStaff}
           viewMode={viewMode}
         />
@@ -240,7 +241,6 @@ export default function DirectorDashboard({ names, namesLoading, namesLoadFailed
                 viewMode={viewMode}
                 onApproveWeek={handleApproveWeek}
                 onUnapproveWeek={handleUnapproveWeek}
-                onSaveMaxWeeklyHours={handleSaveMaxWeeklyHours}
                 onGenerateReport={handleGenerateReport}
                 loading={dashboardLoading}
               />

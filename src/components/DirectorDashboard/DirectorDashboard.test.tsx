@@ -27,6 +27,7 @@ const getDirectorView = api.getDirectorView as Mock;
 const getWorkHoursView = api.getWorkHoursView as Mock;
 const addStaff = api.addStaff as Mock;
 const updateMaxWeeklyHours = api.updateMaxWeeklyHours as Mock;
+const updateWorkHours = api.updateWorkHours as Mock;
 
 const DAILY = {
   success: true,
@@ -42,7 +43,7 @@ const DAILY = {
 
 const WORK_HOURS = {
   success: true,
-  entries: [{ name: 'Jane Doe', workHours: '9:00 AM - 3:00 PM', startTime: '09:00', endTime: '15:00' }],
+  entries: [{ name: 'Jane Doe', workHours: '9:00 AM - 3:00 PM', startTime: '09:00', endTime: '15:00', maxWeeklyHours: null }],
 };
 
 function renderDashboard(onRosterChange = vi.fn()) {
@@ -117,7 +118,7 @@ describe('DirectorDashboard', () => {
     addStaff.mockResolvedValue({
       success: true,
       message: 'Added John Smith. Their personal code is A1.',
-      entry: { name: 'John Smith', workHours: null, startTime: '', endTime: '' },
+      entry: { name: 'John Smith', workHours: null, startTime: '', endTime: '', maxWeeklyHours: null },
     });
     const onRosterChange = renderDashboard();
     await logIn();
@@ -150,8 +151,9 @@ describe('DirectorDashboard', () => {
     expect(screen.getByRole('heading', { name: /^Weekly Totals/ })).toBeInTheDocument();
   });
 
-  it('saves a new max on the Weekly tab and re-flags the week against it', async () => {
-    const weekly = {
+  it('saves a new max on the Staff tab and re-flags the Weekly tab against it', async () => {
+    let savedMax: number | null = null;
+    const weekly = () => ({
       success: true,
       weekNumber: 1,
       weekStart: '10/5/2026',
@@ -166,23 +168,34 @@ describe('DirectorDashboard', () => {
           weekTotalFormatted: '22 hours and 0 minutes',
           workHours: null,
           days: [],
-          maxWeeklyHours: null,
-          overCap: false,
+          maxWeeklyHours: savedMax,
+          overCap: savedMax !== null && 22 > savedMax,
           approval: null,
         },
       ],
-    };
-    getDirectorView.mockImplementation((_name, _code, view) => Promise.resolve(view === 'weekly' ? weekly : DAILY));
-    updateMaxWeeklyHours.mockResolvedValue({ success: true, message: 'Updated.', maxWeeklyHours: 20 });
+    });
+    getDirectorView.mockImplementation((_name, _code, view) => Promise.resolve(view === 'weekly' ? weekly() : DAILY));
+    updateMaxWeeklyHours.mockImplementation(() => {
+      savedMax = 20;
+      return Promise.resolve({ success: true, message: 'Updated.', maxWeeklyHours: 20 });
+    });
+    getWorkHoursView.mockResolvedValue(WORK_HOURS);
+    updateWorkHours.mockResolvedValue({ success: true, message: 'Updated.', workHours: '9:00 AM - 3:00 PM' });
     renderDashboard();
     await logIn();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Weekly' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    await userEvent.type(screen.getByLabelText('Max Hours'), '20');
+    expect(await screen.findByText('Not set')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Staff' }));
+    await userEvent.type(await screen.findByLabelText('Max Weekly Hours'), '20');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(updateMaxWeeklyHours).toHaveBeenCalledWith('Alex Kim', '1234', 'Jane Doe', '20');
+    expect(await screen.findByText('Saved.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Weekly' }));
+
     expect(await screen.findByText('20 hrs/week')).toBeInTheDocument();
     expect(screen.getByText('Needs Approval')).toBeInTheDocument();
   });

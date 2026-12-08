@@ -156,6 +156,7 @@ function addStaffMember(submittedName, submittedPersonalCode, staff) {
       workHours: workHoursText || null,
       startTime: start ? toTimeInputText(start) : '',
       endTime: end ? toTimeInputText(end) : '',
+      maxWeeklyHours: maxWeeklyHours,
     },
   };
 }

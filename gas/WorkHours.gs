@@ -7,15 +7,16 @@
  * the sheet by hand. That one column drives the late flag, the Work
  * Hours notes, and auto sign-out (see AutoSignOut.gs), so a change
  * here takes effect for all three. Also each person's Max Weekly
- * Hours (MAX_WEEKLY_HOURS_HEADER), edited from the dashboard's Weekly
- * tab. Every action reuses authorizeDirector (DirectorView.gs).
+ * Hours (MAX_WEEKLY_HOURS_HEADER), edited alongside Work Hours on the
+ * Staff tab. Every action reuses authorizeDirector (DirectorView.gs).
  */
 
 /**
  * Returns every roster name with their current Work Hours: the raw
  * cell text, plus its start/end as "HH:MM" (24-hour, what a native
  * <input type="time"> expects) — blank if the cell is empty or doesn't
- * parse. Read-only; nothing is written.
+ * parse. Also their Max Weekly Hours, or null if none is set.
+ * Read-only; nothing is written.
  */
 function getWorkHoursView(submittedName, submittedPersonalCode) {
   const auth = authorizeDirector(submittedName, submittedPersonalCode);
@@ -26,6 +27,7 @@ function getWorkHoursView(submittedName, submittedPersonalCode) {
 
   const nameColumnIndex = auth.columnIndexes.Name;
   const workHoursColumnIndex = auth.columnIndexes[WORK_HOURS_HEADER];
+  const maxColumnIndex = auth.columnIndexes[MAX_WEEKLY_HOURS_HEADER];
 
   const entries = [];
 
@@ -38,12 +40,14 @@ function getWorkHoursView(submittedName, submittedPersonalCode) {
 
     const workHoursText = workHoursColumnIndex !== undefined ? String(row[workHoursColumnIndex]).trim() : '';
     const workHours = parseWorkHours(workHoursText);
+    const maxValue = maxColumnIndex !== undefined ? row[maxColumnIndex] : '';
 
     entries.push({
       name: name,
       workHours: workHoursText || null,
       startTime: workHours ? toTimeInputText(workHours.start) : '',
       endTime: workHours ? toTimeInputText(workHours.end) : '',
+      maxWeeklyHours: maxValue !== '' && maxValue !== null ? Number(maxValue) : null,
     });
   });
 

@@ -125,6 +125,7 @@ export interface WorkHoursEntry {
   workHours: string | null;
   startTime: string;
   endTime: string;
+  maxWeeklyHours: number | null;
 }
 
 export interface WorkHoursView {

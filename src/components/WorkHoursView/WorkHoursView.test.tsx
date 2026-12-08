@@ -4,14 +4,14 @@ import WorkHoursView from './WorkHoursView.tsx';
 
 const DATA = {
   entries: [
-    { name: 'Jane Doe', workHours: '9:00 AM - 3:00 PM', startTime: '09:00', endTime: '15:00' },
-    { name: 'John Smith', workHours: null, startTime: '', endTime: '' },
+    { name: 'Jane Doe', workHours: '9:00 AM - 3:00 PM', startTime: '09:00', endTime: '15:00', maxWeeklyHours: 20 },
+    { name: 'John Smith', workHours: null, startTime: '', endTime: '', maxWeeklyHours: null },
   ],
 };
 
 function renderView(overrides = {}) {
   return render(
-    <WorkHoursView data={DATA} loading={false} error={null} onSaveWorkHours={vi.fn()} onAddStaff={vi.fn()} viewMode="card" {...overrides} />
+    <WorkHoursView data={DATA} loading={false} error={null} onSaveWorkHours={vi.fn()} onSaveMaxWeeklyHours={vi.fn()} onAddStaff={vi.fn()} viewMode="card" {...overrides} />
   );
 }
 

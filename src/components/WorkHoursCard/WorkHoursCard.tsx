@@ -7,19 +7,30 @@ import '../LoginCard/LoginCard.scss'; // label/input/button base styles
 import '../EditEntryCard/EditEntryCard.scss'; // .edit-entry-field/-actions/-clear, shared look
 import './WorkHoursCard.scss';
 
-// One person's editable Work Hours start/end. Same local-draft pattern
-// as EditEntryCard — nothing is sent until Save is pressed.
+// One person's editable Work Hours start/end and Max Weekly Hours. Same
+// local-draft pattern as EditEntryCard — nothing is sent until Save is
+// pressed. Save writes the Work Hours, then the max only if it changed;
+// Clear only clears Work Hours, so it can't wipe someone's cap by accident.
 export type SaveWorkHours = (targetName: string, startTime: string, endTime: string) => Promise<Result<object>>;
+
+// maxWeeklyHours is the input's text — '' clears the cap.
+export type SaveMaxWeeklyHours = (targetName: string, maxWeeklyHours: string) => Promise<Result<object>>;
 
 interface WorkHoursCardProps {
   entry: WorkHoursEntry;
   onSave: SaveWorkHours;
+  onSaveMaxWeeklyHours: SaveMaxWeeklyHours;
   viewMode: ViewMode;
 }
 
-export default function WorkHoursCard({ entry, onSave, viewMode }: WorkHoursCardProps) {
+function maxText(maxWeeklyHours: number | null) {
+  return maxWeeklyHours === null ? '' : String(maxWeeklyHours);
+}
+
+export default function WorkHoursCard({ entry, onSave, onSaveMaxWeeklyHours, viewMode }: WorkHoursCardProps) {
   const [start, setStart] = useState(entry.startTime);
   const [end, setEnd] = useState(entry.endTime);
+  const [max, setMax] = useState(maxText(entry.maxWeeklyHours));
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<StatusText | null>(null);
 
@@ -30,11 +41,15 @@ export default function WorkHoursCard({ entry, onSave, viewMode }: WorkHoursCard
   // the director knows saving will replace it.
   const unrecognized = entry.workHours && !entry.startTime;
 
-  async function save(startValue: string, endValue: string, savingText: string, doneText: string) {
+  async function save(startValue: string, endValue: string, savingText: string, doneText: string, maxValue?: string) {
     setSaving(true);
     setStatus({ text: savingText, type: '' });
 
-    const result = await onSave(entry.name, startValue, endValue);
+    let result = await onSave(entry.name, startValue, endValue);
+
+    if (result.success && maxValue !== undefined && maxValue.trim() !== maxText(entry.maxWeeklyHours)) {
+      result = await onSaveMaxWeeklyHours(entry.name, maxValue.trim());
+    }
 
     if (result.success) {
       setStart(startValue);
@@ -74,10 +89,23 @@ export default function WorkHoursCard({ entry, onSave, viewMode }: WorkHoursCard
           <label htmlFor={`${fieldId}-end`}>End Time</label>
           <input type="time" id={`${fieldId}-end`} value={end} onChange={(event) => setEnd(event.target.value)} />
         </div>
+
+        <div className="edit-entry-field">
+          <label htmlFor={`${fieldId}-max`}>Max Weekly Hours</label>
+          <input
+            type="number"
+            id={`${fieldId}-max`}
+            min="0"
+            step="0.5"
+            placeholder="No cap"
+            value={max}
+            onChange={(event) => setMax(event.target.value)}
+          />
+        </div>
       </div>
 
       <div className="edit-entry-actions">
-        <button type="button" onClick={() => save(start, end, 'Saving...', 'Saved.')} disabled={saving}>
+        <button type="button" onClick={() => save(start, end, 'Saving...', 'Saved.', max)} disabled={saving}>
           {saving ? 'Saving...' : 'Save'}
         </button>
 

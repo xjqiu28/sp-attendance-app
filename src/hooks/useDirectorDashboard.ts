@@ -459,10 +459,10 @@ export default function useDirectorDashboard({ onRosterChange }: { onRosterChang
     return result;
   }
 
-  // Same always-resolves pattern as handleApproveWeek. maxWeeklyHours is
-  // the input's text ('' clears the cap). The cap applies to every
-  // week, so every cached week's entry for that person is updated —
-  // including whether it's now over the cap.
+  // Same always-resolves pattern as handleSaveEntry. maxWeeklyHours is
+  // the Staff tab input's text ('' clears the cap). The cap applies to
+  // every week, so every cached week's entry for that person is updated
+  // too — including whether it's now over the cap.
   async function handleSaveMaxWeeklyHours(targetName: string, maxWeeklyHours: string) {
     if (!credentials) {
       return NOT_LOGGED_IN;
@@ -478,6 +478,17 @@ export default function useDirectorDashboard({ onRosterChange }: { onRosterChang
 
     if (result.success) {
       const newMax = result.maxWeeklyHours;
+
+      setWorkHoursData((previous) =>
+        previous
+          ? {
+              ...previous,
+              entries: previous.entries.map((entry) =>
+                entry.name === targetName ? { ...entry, maxWeeklyHours: newMax } : entry
+              ),
+            }
+          : previous
+      );
 
       setWeeklyDataByWeek((previous) =>
         Object.fromEntries(

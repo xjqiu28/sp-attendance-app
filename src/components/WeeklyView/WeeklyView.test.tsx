@@ -36,7 +36,6 @@ function renderView(overrides: Partial<ComponentProps<typeof WeeklyView>> = {}) 
     onWeekChange: vi.fn(),
     onApproveWeek: vi.fn(),
     onUnapproveWeek: vi.fn(),
-    onSaveMaxWeeklyHours: vi.fn(),
     onGenerateReport: vi.fn(),
     ...overrides,
   };
