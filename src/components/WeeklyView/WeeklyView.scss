@@ -1,0 +1,8 @@
+// While another week loads, the current one stays visible but dimmed,
+// and can't be clicked — so a second week click can't race the first.
+.weekly-view.loading {
+  > :not(.status) {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}

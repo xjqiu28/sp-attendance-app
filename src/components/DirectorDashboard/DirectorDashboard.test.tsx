@@ -156,7 +156,9 @@ describe('DirectorDashboard', () => {
       weekNumber: 1,
       weekStart: '10/5/2026',
       weekEnd: '10/10/2026',
-      availableWeeks: [{ weekNumber: 1, weekStart: '10/5/2026', weekEnd: '10/10/2026', label: 'Week 1 (10/5 - 10/10)' }],
+      availableWeeks: [
+        { weekNumber: 1, weekStart: '10/5/2026', weekEnd: '10/10/2026', year: 2026, weekOfYear: 1, label: 'Week 1 (10/5 - 10/10)' },
+      ],
       entries: [
         {
           name: 'Jane Doe',
@@ -183,6 +185,60 @@ describe('DirectorDashboard', () => {
     expect(updateMaxWeeklyHours).toHaveBeenCalledWith('Alex Kim', '1234', 'Jane Doe', '20');
     expect(await screen.findByText('20 hrs/week')).toBeInTheDocument();
     expect(screen.getByText('Needs Approval')).toBeInTheDocument();
+  });
+
+  it("keeps the shown week on screen while another week loads", async () => {
+    const availableWeeks = [
+      { weekNumber: 1, weekStart: '9/28/2026', weekEnd: '10/3/2026', year: 2026, weekOfYear: 1, label: 'Week 1 (9/28 - 10/3)' },
+      { weekNumber: 2, weekStart: '10/5/2026', weekEnd: '10/10/2026', year: 2026, weekOfYear: 2, label: 'Week 2 (10/5 - 10/10)' },
+    ];
+    const week = (weekNumber: number, name: string) => ({
+      success: true,
+      weekNumber,
+      weekStart: availableWeeks[weekNumber - 1].weekStart,
+      weekEnd: availableWeeks[weekNumber - 1].weekEnd,
+      availableWeeks,
+      entries: [
+        {
+          name,
+          weekTotalHours: 10,
+          weekTotalFormatted: '10 hours and 0 minutes',
+          workHours: null,
+          days: [],
+          maxWeeklyHours: null,
+          overCap: false,
+          approval: null,
+        },
+      ],
+    });
+    let finishWeekOne: (value: unknown) => void = () => {};
+    getDirectorView.mockImplementation((_name: string, _code: string, view: string, weekNumber?: number) => {
+      if (view !== 'weekly') {
+        return Promise.resolve(DAILY);
+      }
+      if (weekNumber === 1) {
+        return new Promise((resolve) => {
+          finishWeekOne = resolve;
+        });
+      }
+      return Promise.resolve(week(2, 'Jane Doe'));
+    });
+    renderDashboard();
+    await logIn();
+    await userEvent.click(await screen.findByRole('button', { name: 'Weekly' }));
+    expect(await screen.findByText('Jane Doe')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Week 1 (9/28 - 10/3)' }));
+
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+    expect(screen.getByText('Jane Doe')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Weekly Totals — Week 2, 2026' })).toBeInTheDocument();
+
+    finishWeekOne(week(1, 'John Smith'));
+
+    expect(await screen.findByText('John Smith')).toBeInTheDocument();
+    expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Weekly Totals — Week 1, 2026' })).toBeInTheDocument();
   });
 
   it('re-fetches the current tab on Refresh', async () => {

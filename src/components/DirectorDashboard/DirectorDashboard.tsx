@@ -225,7 +225,10 @@ export default function DirectorDashboard({ names, namesLoading, namesLoadFailed
           {/* Each view only renders once its data has loaded — after a
               failed fetch there's none, and the error above is all that
               shows. */}
-          {dashboardLoading ? (
+          {/* Switching weeks keeps the week already shown on screen
+              (WeeklyView's loading look) — only a first load, with
+              nothing to show yet, gets the plain Loading message. */}
+          {dashboardLoading && !(mode === 'weekly' && weeklyData) ? (
             <StatusMessage text="Loading..." type="" />
           ) : mode === 'daily' ? (
             dailyData && <DailyView data={dailyData} viewMode={viewMode} />
@@ -239,6 +242,7 @@ export default function DirectorDashboard({ names, namesLoading, namesLoadFailed
                 onUnapproveWeek={handleUnapproveWeek}
                 onSaveMaxWeeklyHours={handleSaveMaxWeeklyHours}
                 onGenerateReport={handleGenerateReport}
+                loading={dashboardLoading}
               />
             )
           )}
