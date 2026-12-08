@@ -4,6 +4,7 @@ import WeeklyTotalCard from '../WeeklyTotalCard/WeeklyTotalCard.tsx';
 import type { Result, WeeklyView as WeeklyViewData } from '@/api/attendanceApi.ts';
 import type { ViewMode } from '@/hooks/useDirectorDashboard.ts';
 import type { ReportResult } from '../GenerateReportPanel/GenerateReportPanel.tsx';
+import type { SaveMaxWeeklyHours } from '../WeeklyTotalCard/WeeklyTotalCard.tsx';
 import '@/styles/CardGrid.scss';
 
 interface WeeklyViewProps {
@@ -12,6 +13,7 @@ interface WeeklyViewProps {
   viewMode: ViewMode;
   onApproveWeek: (targetName: string, weekStart: string) => Promise<Result<object>>;
   onUnapproveWeek: (targetName: string, weekStart: string) => Promise<Result<object>>;
+  onSaveMaxWeeklyHours: SaveMaxWeeklyHours;
   onGenerateReport: (weekStart: string, email: string) => Promise<ReportResult>;
 }
 
@@ -21,6 +23,7 @@ export default function WeeklyView({
   viewMode,
   onApproveWeek,
   onUnapproveWeek,
+  onSaveMaxWeeklyHours,
   onGenerateReport,
 }: WeeklyViewProps) {
   return (
@@ -42,6 +45,7 @@ export default function WeeklyView({
             weekStart={data.weekStart}
             onApprove={onApproveWeek}
             onUnapprove={onUnapproveWeek}
+            onSaveMaxWeeklyHours={onSaveMaxWeeklyHours}
           />
         ))}
       </div>

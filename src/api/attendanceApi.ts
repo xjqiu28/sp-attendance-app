@@ -259,6 +259,18 @@ export function updateWorkHours(name: string, code: string, targetName: string, 
   });
 }
 
+// Overwrites targetName's Max Weekly Hours — pass '' to clear it.
+// Director-only.
+export function updateMaxWeeklyHours(name: string, code: string, targetName: string, maxWeeklyHours: string) {
+  return post<Result<MessageResult & { maxWeeklyHours: number | null }>>({
+    action: 'updateMaxWeeklyHours',
+    name,
+    code,
+    targetName,
+    maxWeeklyHours,
+  });
+}
+
 // Adds a new person to the attendance roster. Director-only.
 export function addStaff(name: string, code: string, staff: StaffInput) {
   return post<Result<MessageResult & { entry: WorkHoursEntry }>>({ action: 'addStaff', name, code, staff });

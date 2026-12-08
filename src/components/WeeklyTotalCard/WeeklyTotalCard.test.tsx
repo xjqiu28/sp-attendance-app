@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import WeeklyTotalCard from './WeeklyTotalCard.tsx';
+import WeeklyTotalCard, { type SaveMaxWeeklyHours } from './WeeklyTotalCard.tsx';
 import type { Result, WeeklyEntry } from '@/api/attendanceApi.ts';
 
 const ENTRY: WeeklyEntry = {
@@ -37,7 +37,10 @@ const OVER_CAP: WeeklyEntry = { ...ENTRY, overCap: true, maxWeeklyHours: 20 };
 
 type ApprovalAction = (targetName: string, weekStart: string) => Promise<Result<object>>;
 
-function renderCard(entry: WeeklyEntry, handlers: { onApprove?: ApprovalAction; onUnapprove?: ApprovalAction } = {}) {
+function renderCard(
+  entry: WeeklyEntry,
+  handlers: { onApprove?: ApprovalAction; onUnapprove?: ApprovalAction; onSaveMaxWeeklyHours?: SaveMaxWeeklyHours } = {}
+) {
   return render(
     <WeeklyTotalCard
       entry={entry}
@@ -45,6 +48,7 @@ function renderCard(entry: WeeklyEntry, handlers: { onApprove?: ApprovalAction; 
       weekStart="10/5/2026"
       onApprove={handlers.onApprove || vi.fn()}
       onUnapprove={handlers.onUnapprove || vi.fn()}
+      onSaveMaxWeeklyHours={handlers.onSaveMaxWeeklyHours || vi.fn()}
     />
   );
 }
@@ -95,7 +99,64 @@ describe('WeeklyTotalCard', () => {
     renderCard(OVER_CAP);
 
     expect(screen.getByText('Needs Approval')).toBeInTheDocument();
-    expect(screen.getByText('Cap: 20 hrs/week')).toBeInTheDocument();
+    expect(screen.getByText('20 hrs/week')).toBeInTheDocument();
+  });
+
+  it('shows "Not set" when there is no max', () => {
+    renderCard(ENTRY);
+
+    expect(screen.getByText('Not set')).toBeInTheDocument();
+  });
+
+  it('edits the max hours without expanding the card', async () => {
+    const onSaveMaxWeeklyHours = vi.fn().mockResolvedValue({ success: true });
+    renderCard(OVER_CAP, { onSaveMaxWeeklyHours });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const input = screen.getByLabelText('Max Hours');
+    expect(input).toHaveValue(20);
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '25 ');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSaveMaxWeeklyHours).toHaveBeenCalledWith('John Smith', '25');
+    expect(screen.queryByLabelText('Max Hours')).not.toBeInTheDocument();
+    expect(screen.queryByText('Monday')).not.toBeInTheDocument();
+  });
+
+  it('saves with Enter, and a blank max clears it', async () => {
+    const onSaveMaxWeeklyHours = vi.fn().mockResolvedValue({ success: true });
+    renderCard(OVER_CAP, { onSaveMaxWeeklyHours });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await userEvent.clear(screen.getByLabelText('Max Hours'));
+    await userEvent.keyboard('{Enter}');
+
+    expect(onSaveMaxWeeklyHours).toHaveBeenCalledWith('John Smith', '');
+  });
+
+  it('cancels without saving', async () => {
+    const onSaveMaxWeeklyHours = vi.fn();
+    renderCard(OVER_CAP, { onSaveMaxWeeklyHours });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(onSaveMaxWeeklyHours).not.toHaveBeenCalled();
+    expect(screen.getByText('20 hrs/week')).toBeInTheDocument();
+  });
+
+  it('keeps the editor open and shows the error when saving fails', async () => {
+    const onSaveMaxWeeklyHours = vi.fn().mockResolvedValue({ success: false, error: 'Max weekly hours must be a number above 0.' });
+    renderCard(ENTRY, { onSaveMaxWeeklyHours });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await userEvent.type(screen.getByLabelText('Max Hours'), '0');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Max weekly hours must be a number above 0.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Max Hours')).toBeInTheDocument();
   });
 
   it('approves without expanding the card', async () => {

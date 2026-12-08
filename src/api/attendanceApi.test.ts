@@ -6,6 +6,7 @@ import {
   getDirectorView,
   submitAttendance,
   updateWorkHours,
+  updateMaxWeeklyHours,
 } from './attendanceApi.ts';
 
 const fetchMock = vi.fn();
@@ -102,6 +103,20 @@ describe('attendanceApi', () => {
         targetName: 'Jane Doe',
         startTime: '09:00',
         endTime: '15:00',
+      });
+    });
+
+    it('sends the target and cap when updating max weekly hours', async () => {
+      respondWith({ success: true, message: 'Updated.', maxWeeklyHours: 20 });
+
+      await updateMaxWeeklyHours('Alex Kim', '1234', 'Jane Doe', '20');
+
+      expect(lastPostBody()).toEqual({
+        action: 'updateMaxWeeklyHours',
+        name: 'Alex Kim',
+        code: '1234',
+        targetName: 'Jane Doe',
+        maxWeeklyHours: '20',
       });
     });
 

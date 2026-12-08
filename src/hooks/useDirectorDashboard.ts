@@ -7,6 +7,7 @@ import {
   updateAttendanceEntry,
   getWorkHoursView,
   updateWorkHours,
+  updateMaxWeeklyHours,
   addStaff,
   approveWeek,
   unapproveWeek,
@@ -458,6 +459,46 @@ export default function useDirectorDashboard({ onRosterChange }: { onRosterChang
     return result;
   }
 
+  // Same always-resolves pattern as handleApproveWeek. maxWeeklyHours is
+  // the input's text ('' clears the cap). The cap applies to every
+  // week, so every cached week's entry for that person is updated —
+  // including whether it's now over the cap.
+  async function handleSaveMaxWeeklyHours(targetName: string, maxWeeklyHours: string) {
+    if (!credentials) {
+      return NOT_LOGGED_IN;
+    }
+
+    let result;
+
+    try {
+      result = await updateMaxWeeklyHours(credentials.name, credentials.code, targetName, maxWeeklyHours);
+    } catch (err) {
+      return { success: false as const, error: networkErrorText(err) };
+    }
+
+    if (result.success) {
+      const newMax = result.maxWeeklyHours;
+
+      setWeeklyDataByWeek((previous) =>
+        Object.fromEntries(
+          Object.entries(previous).map(([weekNumber, week]) => [
+            weekNumber,
+            {
+              ...week,
+              entries: week.entries.map((entry) =>
+                entry.name === targetName
+                  ? { ...entry, maxWeeklyHours: newMax, overCap: newMax !== null && entry.weekTotalHours > newMax }
+                  : entry
+              ),
+            },
+          ])
+        )
+      );
+    }
+
+    return result;
+  }
+
   async function loadWorkHours(activeCredentials: Credentials, options: LoadOptions = {}) {
     if (!options.force && workHoursData) {
       return;
@@ -798,6 +839,7 @@ export default function useDirectorDashboard({ onRosterChange }: { onRosterChang
     handleAddStaff,
     handleApproveWeek,
     handleUnapproveWeek,
+    handleSaveMaxWeeklyHours,
     handleUpdateApplication,
     handleSyncScheduledTimes,
     handleSendOfferLetters,

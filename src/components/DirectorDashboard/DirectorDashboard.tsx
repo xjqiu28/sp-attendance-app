@@ -59,6 +59,7 @@ export default function DirectorDashboard({ names, namesLoading, namesLoadFailed
     handleSaveWorkHours,
     handleAddStaff,
     handleApproveWeek,
+    handleSaveMaxWeeklyHours,
     handleUnapproveWeek,
     handleUpdateApplication,
     handleSyncScheduledTimes,
@@ -234,6 +235,7 @@ export default function DirectorDashboard({ names, namesLoading, namesLoadFailed
                 viewMode={viewMode}
                 onApproveWeek={handleApproveWeek}
                 onUnapproveWeek={handleUnapproveWeek}
+                onSaveMaxWeeklyHours={handleSaveMaxWeeklyHours}
                 onGenerateReport={handleGenerateReport}
               />
             )

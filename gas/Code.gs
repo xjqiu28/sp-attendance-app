@@ -199,6 +199,8 @@ function doPost(e) {
         data.startTime,
         data.endTime
       );
+    } else if (action === 'updateMaxWeeklyHours') {
+      output = updateMaxWeeklyHours(submittedName, submittedPersonalCode, data.targetName, data.maxWeeklyHours);
     } else if (action === 'addStaff') {
       output = addStaffMember(submittedName, submittedPersonalCode, data.staff);
     } else if (action === 'approveWeek') {

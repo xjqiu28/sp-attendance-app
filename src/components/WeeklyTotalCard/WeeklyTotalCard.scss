@@ -44,11 +44,6 @@
     flex-basis: 100%;
   }
 
-  &-cap {
-    font-size: 12px;
-    color: vars.$color-text-muted;
-  }
-
   &-detail {
     font-size: 12px;
     color: vars.$color-text;
@@ -57,6 +52,46 @@
   // Secondary/muted, unlike the primary blue Approve button — this is
   // an undo action, not the main call to action.
   &-undo {
+    background: vars.$color-neutral-bg;
+    color: vars.$color-text-secondary;
+  }
+}
+
+// Max Hours row: the cap as text with an Edit button, or a number
+// input with Save/Cancel while editing.
+.weekly-max {
+  align-items: center;
+
+  &-view,
+  &-edit {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  label {
+    display: inline;
+    margin: 0;
+    font-size: inherit;
+  }
+
+  // Keeps the global 16px font size — smaller makes iOS Safari zoom
+  // the page in on focus.
+  input {
+    width: 90px;
+    padding: 4px 6px;
+  }
+
+  button {
+    width: auto;
+    margin-top: 0;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+
+  // Secondary, like .weekly-approval-undo — not the main action.
+  &-edit-button,
+  &-cancel {
     background: vars.$color-neutral-bg;
     color: vars.$color-text-secondary;
   }

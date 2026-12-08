@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { useState, type KeyboardEvent, type MouseEvent, type SyntheticEvent } from 'react';
 import type { Result, WeeklyEntry } from '@/api/attendanceApi.ts';
 import type { StatusText, ViewMode } from '@/hooks/useDirectorDashboard.ts';
 import StatusMessage from '../StatusMessage/StatusMessage.tsx';
@@ -9,18 +9,35 @@ import './WeeklyTotalCard.scss';
 
 type ApprovalAction = (targetName: string, weekStart: string) => Promise<Result<object>>;
 
+// maxWeeklyHours is the input's text — '' clears the cap.
+export type SaveMaxWeeklyHours = (targetName: string, maxWeeklyHours: string) => Promise<Result<object>>;
+
 interface WeeklyTotalCardProps {
   entry: WeeklyEntry;
   viewMode: ViewMode;
   weekStart: string;
   onApprove: ApprovalAction;
   onUnapprove: ApprovalAction;
+  onSaveMaxWeeklyHours: SaveMaxWeeklyHours;
 }
 
-export default function WeeklyTotalCard({ entry, viewMode, weekStart, onApprove, onUnapprove }: WeeklyTotalCardProps) {
+export default function WeeklyTotalCard({
+  entry,
+  viewMode,
+  weekStart,
+  onApprove,
+  onUnapprove,
+  onSaveMaxWeeklyHours,
+}: WeeklyTotalCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [approving, setApproving] = useState(false);
   const [approveStatus, setApproveStatus] = useState<StatusText | null>(null);
+  const [editingMax, setEditingMax] = useState(false);
+  const [maxDraft, setMaxDraft] = useState('');
+  const [savingMax, setSavingMax] = useState(false);
+  const [maxStatus, setMaxStatus] = useState<StatusText | null>(null);
+
+  const maxFieldId = `max-hours-${entry.name.replace(/\s+/g, '-').toLowerCase()}`;
 
   // Approving/unapproving live inside the same clickable card that
   // toggles the day breakdown open/closed — stopPropagation keeps a
@@ -33,6 +50,42 @@ export default function WeeklyTotalCard({ entry, viewMode, weekStart, onApprove,
   async function handleUnapprove(event: MouseEvent) {
     event.stopPropagation();
     await runApprovalAction(() => onUnapprove(entry.name, weekStart));
+  }
+
+  // The Max Hours editor sits inside the clickable card too — clicks
+  // and key presses there (typing a space, pressing Enter) mustn't
+  // also expand/collapse it.
+  function stopCardToggle(event: SyntheticEvent) {
+    event.stopPropagation();
+  }
+
+  function startEditingMax() {
+    setMaxDraft(entry.maxWeeklyHours === null ? '' : String(entry.maxWeeklyHours));
+    setMaxStatus(null);
+    setEditingMax(true);
+  }
+
+  async function saveMax() {
+    setSavingMax(true);
+    setMaxStatus(null);
+
+    const result = await onSaveMaxWeeklyHours(entry.name, maxDraft.trim());
+
+    if (result.success) {
+      setEditingMax(false);
+    } else {
+      setMaxStatus({ text: result.error, type: 'error' });
+    }
+
+    setSavingMax(false);
+  }
+
+  function handleMaxKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter') {
+      saveMax();
+    } else if (event.key === 'Escape') {
+      setEditingMax(false);
+    }
   }
 
   async function runApprovalAction(action: () => Promise<Result<object>>) {
@@ -85,12 +138,57 @@ export default function WeeklyTotalCard({ entry, viewMode, weekStart, onApprove,
           <span className="attendance-card-label">Total Hours</span>
           <span className="attendance-card-total">{entry.weekTotalFormatted}</span>
         </div>
+
+        <div className="attendance-card-row weekly-max" onClick={stopCardToggle} onKeyDown={stopCardToggle}>
+          <label className="attendance-card-label" htmlFor={maxFieldId}>
+            Max Hours
+          </label>
+
+          {editingMax ? (
+            <span className="weekly-max-edit">
+              <input
+                type="number"
+                id={maxFieldId}
+                min="0"
+                step="0.5"
+                placeholder="No cap"
+                value={maxDraft}
+                onChange={(event) => setMaxDraft(event.target.value)}
+                onKeyDown={handleMaxKeyDown}
+                disabled={savingMax}
+                autoFocus
+              />
+              <button type="button" onClick={saveMax} disabled={savingMax}>
+                {savingMax ? 'Saving...' : 'Save'}
+              </button>
+              <button
+                type="button"
+                className="weekly-max-cancel"
+                onClick={() => setEditingMax(false)}
+                disabled={savingMax}
+              >
+                Cancel
+              </button>
+            </span>
+          ) : (
+            <span className="weekly-max-view">
+              <span>{entry.maxWeeklyHours === null ? 'Not set' : `${entry.maxWeeklyHours} hrs/week`}</span>
+              <button type="button" className="weekly-max-edit-button" onClick={startEditingMax}>
+                Edit
+              </button>
+            </span>
+          )}
+        </div>
+
+        {maxStatus && (
+          <div onClick={stopCardToggle}>
+            <StatusMessage text={maxStatus.text} type={maxStatus.type} />
+          </div>
+        )}
       </div>
 
       {entry.overCap && (
         <div className="weekly-approval">
-          <span className="weekly-approval-cap">Cap: {entry.maxWeeklyHours} hrs/week</span>
-
           {entry.approval ? (
             <>
               <span className="weekly-approval-detail">

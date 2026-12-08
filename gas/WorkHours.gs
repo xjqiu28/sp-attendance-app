@@ -6,8 +6,9 @@
  * Hours (WORK_HOURS_HEADER) from the dashboard instead of typing into
  * the sheet by hand. That one column drives the late flag, the Work
  * Hours notes, and auto sign-out (see AutoSignOut.gs), so a change
- * here takes effect for all three. Both actions reuse
- * authorizeDirector (DirectorView.gs).
+ * here takes effect for all three. Also each person's Max Weekly
+ * Hours (MAX_WEEKLY_HOURS_HEADER), edited from the dashboard's Weekly
+ * tab. Every action reuses authorizeDirector (DirectorView.gs).
  */
 
 /**
@@ -107,6 +108,57 @@ function updateWorkHours(submittedName, submittedPersonalCode, targetName, start
     success: true,
     message: clearing ? `Cleared ${person.name}'s work hours.` : `Updated ${person.name}'s work hours.`,
     workHours: workHoursText || null,
+  };
+}
+
+/**
+ * Overwrites one person's Max Weekly Hours cell — the cap the Weekly
+ * tab and the Friday report flag over-cap weeks against. maxWeeklyHours
+ * is a number above 0, or blank to clear the cap. Creates the column
+ * first if the sheet doesn't have one yet.
+ */
+function updateMaxWeeklyHours(submittedName, submittedPersonalCode, targetName, maxWeeklyHours) {
+  const auth = authorizeDirector(submittedName, submittedPersonalCode);
+
+  if (!auth.authorized) {
+    return { success: false, error: auth.error };
+  }
+
+  if (!targetName) {
+    return { success: false, error: 'A name is required.' };
+  }
+
+  const clearing = maxWeeklyHours === undefined || maxWeeklyHours === null || String(maxWeeklyHours).trim() === '';
+  const newMax = clearing ? null : Number(maxWeeklyHours);
+
+  if (!clearing && !(newMax > 0)) {
+    return { success: false, error: 'Max weekly hours must be a number above 0.' };
+  }
+
+  const sheet = auth.sheet;
+  let columnIndexes = auth.columnIndexes;
+  let maxColumnIndex = columnIndexes[MAX_WEEKLY_HOURS_HEADER];
+
+  if (maxColumnIndex === undefined) {
+    sheet.getRange(1, sheet.getLastColumn() + 1).setValue(MAX_WEEKLY_HOURS_HEADER);
+    columnIndexes = getColumnIndexes(sheet);
+    maxColumnIndex = columnIndexes[MAX_WEEKLY_HOURS_HEADER];
+  }
+
+  const roster = getRoster(sheet, columnIndexes);
+  const person = roster.byLowerName[String(targetName).trim().toLowerCase()];
+
+  if (!person) {
+    return { success: false, error: 'Name not found. Please check spelling or contact the admin.' };
+  }
+
+  sheet.getRange(person.row, maxColumnIndex + 1).setValue(clearing ? '' : newMax);
+  invalidateRosterCache();
+
+  return {
+    success: true,
+    message: clearing ? `Cleared ${person.name}'s max weekly hours.` : `Updated ${person.name}'s max weekly hours.`,
+    maxWeeklyHours: newMax,
   };
 }
 

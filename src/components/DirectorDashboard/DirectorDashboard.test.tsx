@@ -13,6 +13,7 @@ vi.mock('../../api/attendanceApi.ts', () => ({
   getEditDayView: vi.fn(),
   updateAttendanceEntry: vi.fn(),
   updateWorkHours: vi.fn(),
+  updateMaxWeeklyHours: vi.fn(),
   approveWeek: vi.fn(),
   unapproveWeek: vi.fn(),
   getApplicationsView: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('../../api/attendanceApi.ts', () => ({
 const getDirectorView = api.getDirectorView as Mock;
 const getWorkHoursView = api.getWorkHoursView as Mock;
 const addStaff = api.addStaff as Mock;
+const updateMaxWeeklyHours = api.updateMaxWeeklyHours as Mock;
 
 const DAILY = {
   success: true,
@@ -146,6 +148,41 @@ describe('DirectorDashboard', () => {
 
     expect(await screen.findByText('No date columns yet.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /^Weekly Totals/ })).toBeInTheDocument();
+  });
+
+  it('saves a new max on the Weekly tab and re-flags the week against it', async () => {
+    const weekly = {
+      success: true,
+      weekNumber: 1,
+      weekStart: '10/5/2026',
+      weekEnd: '10/10/2026',
+      availableWeeks: [{ weekNumber: 1, weekStart: '10/5/2026', weekEnd: '10/10/2026', label: 'Week 1 (10/5 - 10/10)' }],
+      entries: [
+        {
+          name: 'Jane Doe',
+          weekTotalHours: 22,
+          weekTotalFormatted: '22 hours and 0 minutes',
+          workHours: null,
+          days: [],
+          maxWeeklyHours: null,
+          overCap: false,
+          approval: null,
+        },
+      ],
+    };
+    getDirectorView.mockImplementation((_name, _code, view) => Promise.resolve(view === 'weekly' ? weekly : DAILY));
+    updateMaxWeeklyHours.mockResolvedValue({ success: true, message: 'Updated.', maxWeeklyHours: 20 });
+    renderDashboard();
+    await logIn();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Weekly' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await userEvent.type(screen.getByLabelText('Max Hours'), '20');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(updateMaxWeeklyHours).toHaveBeenCalledWith('Alex Kim', '1234', 'Jane Doe', '20');
+    expect(await screen.findByText('20 hrs/week')).toBeInTheDocument();
+    expect(screen.getByText('Needs Approval')).toBeInTheDocument();
   });
 
   it('re-fetches the current tab on Refresh', async () => {
