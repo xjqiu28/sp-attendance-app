@@ -23,8 +23,8 @@ const DATA: WeeklyViewData = {
   weekStart: '10/5/2026',
   weekEnd: '10/10/2026',
   availableWeeks: [
-    { weekNumber: 1, weekStart: '9/28/2026', weekEnd: '10/3/2026', label: 'Week 1 (9/28 - 10/3)' },
-    { weekNumber: 2, weekStart: '10/5/2026', weekEnd: '10/10/2026', label: 'Week 2 (10/5 - 10/10)' },
+    { weekNumber: 1, weekStart: '9/28/2026', weekEnd: '10/3/2026', year: 2026, weekOfYear: 1, label: 'Week 1 (9/28 - 10/3)' },
+    { weekNumber: 2, weekStart: '10/5/2026', weekEnd: '10/10/2026', year: 2026, weekOfYear: 2, label: 'Week 2 (10/5 - 10/10)' },
   ],
   entries: [weeklyEntry('John Smith', 10), weeklyEntry('Jane Doe', 12)],
 };

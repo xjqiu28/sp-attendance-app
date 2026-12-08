@@ -87,11 +87,13 @@ export default function DirectorDashboard({ names, namesLoading, namesLoadFailed
     );
   }
 
+  const currentWeek = weeklyData?.availableWeeks.find((week) => week.weekNumber === weeklyData.weekNumber);
+
   const heading =
     mode === 'daily'
       ? `Attendance — ${dailyData?.date || ''}`
       : mode === 'weekly'
-        ? `Weekly Totals — Week ${weeklyData?.weekNumber || ''}`
+        ? `Weekly Totals — ${currentWeek ? `Week ${currentWeek.weekOfYear}, ${currentWeek.year}` : ''}`
         : mode === 'edit'
           ? 'Edit Day'
           : mode === 'workHours'

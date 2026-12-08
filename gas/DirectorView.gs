@@ -210,7 +210,12 @@ function mondayOnOrBefore(date) {
   return result;
 }
 
-function buildWeekMeta(weekNumber, weekStart) {
+/**
+ * weekNumber is the week's ID across every year (what the dashboard
+ * sends back to pick a week); weekOfYear is what it's labeled — it
+ * restarts at Week 1 each year, which is the year its Monday falls in.
+ */
+function buildWeekMeta(weekNumber, weekStart, weekOfYear) {
   const weekEnd = new Date(weekStart);
   weekEnd.setDate(weekStart.getDate() + 5); // Monday -> Saturday
 
@@ -222,38 +227,44 @@ function buildWeekMeta(weekNumber, weekStart) {
     weekNumber: weekNumber,
     weekStart: Utilities.formatDate(weekStart, timeZone, 'M/d/yyyy'),
     weekEnd: Utilities.formatDate(weekEnd, timeZone, 'M/d/yyyy'),
-    label: `Week ${weekNumber} (${startLabel} - ${endLabel})`,
+    year: weekStart.getFullYear(),
+    weekOfYear: weekOfYear,
+    label: `Week ${weekOfYear} (${startLabel} - ${endLabel})`,
   };
 }
 
 /**
- * Splits every date column found in the sheet into successive
- * Monday-Saturday blocks (Week 1, Week 2, ...), anchored to the
- * Monday on/before the earliest date column. Powers the week-picker
- * buttons on the director dashboard.
+ * Groups every date column found in the sheet into Monday-Saturday
+ * weeks, oldest first, numbered Week 1, Week 2, ... within each year.
+ * Only weeks with at least one date column are listed, so a long break
+ * (e.g. between one summer and the next) doesn't fill the picker with
+ * empty weeks. Powers the year and week-picker buttons on the director
+ * dashboard.
  */
 function getAvailableWeeks(columnIndexes) {
-  const dates = Object.keys(columnIndexes)
+  const mondayTimes = Object.keys(columnIndexes)
     .filter(isDateHeaderKey)
-    .map(parseHeaderDate)
-    .sort((a, b) => a - b);
+    .map((dateKey) => mondayOnOrBefore(parseHeaderDate(dateKey)).getTime());
 
-  if (dates.length === 0) {
-    return [buildWeekMeta(1, mondayOnOrBefore(new Date()))];
+  if (mondayTimes.length === 0) {
+    return [buildWeekMeta(1, mondayOnOrBefore(new Date()), 1)];
   }
 
-  const firstMonday = mondayOnOrBefore(dates[0]);
-  const lastDate = dates[dates.length - 1];
+  const uniqueMondayTimes = Array.from(new Set(mondayTimes)).sort((a, b) => a - b);
 
   const weeks = [];
-  const cursor = new Date(firstMonday);
-  let weekNumber = 1;
+  let weekOfYear = 0;
+  let previousYear = null;
 
-  while (cursor <= lastDate) {
-    weeks.push(buildWeekMeta(weekNumber, cursor));
-    cursor.setDate(cursor.getDate() + 7);
-    weekNumber++;
-  }
+  uniqueMondayTimes.forEach((mondayTime, index) => {
+    const monday = new Date(mondayTime);
+    const year = monday.getFullYear();
+
+    weekOfYear = year === previousYear ? weekOfYear + 1 : 1;
+    previousYear = year;
+
+    weeks.push(buildWeekMeta(index + 1, monday, weekOfYear));
+  });
 
   return weeks;
 }

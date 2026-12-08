@@ -7,6 +7,17 @@
   margin-bottom: 16px;
 }
 
+// Years sit above the weeks — a little bigger so the two rows read
+// as a hierarchy rather than one long list.
+.year-selector {
+  margin-bottom: 10px;
+
+  .week-button {
+    font-size: 13px;
+    padding: 8px 18px;
+  }
+}
+
 .week-button {
   width: auto;
   flex: none;

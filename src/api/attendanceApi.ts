@@ -59,10 +59,14 @@ export interface DailyView {
   lateNames: { name: string; lateBy: string | null }[];
 }
 
+// weekNumber identifies a week across every year (what's sent back to
+// pick one); weekOfYear restarts at 1 each year and is what label shows.
 export interface WeekOption {
   weekNumber: number;
   weekStart: string;
   weekEnd: string;
+  year: number;
+  weekOfYear: number;
   label: string;
 }
 
