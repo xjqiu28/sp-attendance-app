@@ -5,8 +5,10 @@
  * Sums each person's daily "total hour worked decimal" across a
  * Monday-Friday work week and writes the results to a tab named for
  * that specific week (e.g. "Week of 9-7-2026 to 9-11-2026"), with
- * one row per person: Name | Monday | Tuesday | Wednesday | Thursday
- * | Friday | Total for Week. A new tab is created for each new work
+ * one row per person: Name, then for each of Monday-Friday that day's
+ * first sign-in, last sign-out, and hours (Monday In | Monday Out |
+ * Monday Hours | ...), then Total for Week | Over Cap. A new tab is
+ * created for each new work
  * week; re-running the report mid-week updates existing rows in that
  * week's tab rather than duplicating them.
  *
@@ -150,12 +152,15 @@ function shareReportCopy(reportSheet, recipient) {
     properties.setProperty(propertyKey, copy.getId());
   }
 
-  const values = reportSheet.getDataRange().getValues();
+  const sourceRange = reportSheet.getDataRange();
+  const values = sourceRange.getValues();
   const copySheet = copy.getSheets()[0];
+  const copyRange = copySheet.getRange(1, 1, values.length, values[0].length);
 
   copySheet.clear();
   copySheet.setName(tabName);
-  copySheet.getRange(1, 1, values.length, values[0].length).setValues(values);
+  copyRange.setNumberFormats(sourceRange.getNumberFormats()); // keeps the In/Out times as text
+  copyRange.setValues(values);
   copySheet.getRange(1, 1, 1, values[0].length).setFontWeight('bold');
   copySheet.setFrozenRows(1);
 
@@ -180,8 +185,8 @@ function getReportSheetUrl(reportSheet) {
 /**
  * Each roster person's hours for every day of weekRange (Monday-
  * Friday) plus their week total and over-cap flag — what both the
- * report tab and the email are built from. Also each day's first
- * sign-in and last sign-out (dailyTimes), which only the email shows.
+ * report tab and the email are built from — including each day's
+ * first sign-in and last sign-out (dailyTimes).
  */
 function buildWeeklyTotalsResults(sheet, weekRange) {
   const columnIndexes = getColumnIndexes(sheet);
@@ -339,17 +344,42 @@ function getMostRecentCompletedWeek(referenceDate) {
  * it doesn't exist yet. Re-running the report for the same week
  * updates existing people's rows in place rather than duplicating
  * them; a new week gets its own separate tab. Returns that tab.
+ *
+ * A tab written before the In/Out columns existed (its header row
+ * doesn't match) is cleared and rewritten in the current layout,
+ * since its old rows' columns wouldn't line up with the new ones.
  */
 function writeWeeklyTotalsReport(weekRange, results) {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   const tabName = getWeekTabName(weekRange);
+  const headerRow = ['Name'];
+
+  WEEKDAY_LABELS.forEach((label) => {
+    headerRow.push(`${label} In`, `${label} Out`, `${label} Hours`);
+  });
+  headerRow.push('Total for Week', 'Over Cap');
 
   let reportSheet = spreadsheet.getSheetByName(tabName);
 
   if (!reportSheet) {
     reportSheet = spreadsheet.insertSheet(tabName);
-    reportSheet.appendRow(['Name'].concat(WEEKDAY_LABELS, ['Total for Week', 'Over Cap']));
   }
+
+  const existingHeader =
+    reportSheet.getLastRow() >= 1
+      ? reportSheet.getRange(1, 1, 1, reportSheet.getLastColumn()).getValues()[0].join('|')
+      : '';
+
+  if (existingHeader !== headerRow.join('|')) {
+    reportSheet.clear();
+    reportSheet.getRange(1, 1, 1, headerRow.length).setValues([headerRow]);
+  }
+
+  // Plain text, so Sheets keeps "9:02 AM" as typed instead of turning
+  // it into a time value (shareReportCopy carries these formats over).
+  WEEKDAY_LABELS.forEach((label, index) => {
+    reportSheet.getRange(1, 2 + index * 3, reportSheet.getMaxRows(), 2).setNumberFormat('@');
+  });
 
   const lastRow = reportSheet.getLastRow();
   const existingRowByName = {};
@@ -367,9 +397,17 @@ function writeWeeklyTotalsReport(weekRange, results) {
   }
 
   results.forEach((result) => {
-    const dailyValues = result.dailyHours.map((hours) =>
-      hours === null ? '' : Number(hours.toFixed(2))
-    );
+    const dailyValues = [];
+
+    result.dailyHours.forEach((hours, index) => {
+      const times = result.dailyTimes[index];
+
+      dailyValues.push(
+        times ? times.signIn : '',
+        times ? times.signOut || 'No sign-out' : '',
+        hours === null ? '' : Number(hours.toFixed(2))
+      );
+    });
 
     const roundedWeekTotal = Number(result.weekTotal.toFixed(2));
 
