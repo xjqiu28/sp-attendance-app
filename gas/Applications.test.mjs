@@ -115,7 +115,7 @@ describe('Applications year rollover (Feb 2027)', () => {
       tabs: { '2027 Applications': makeSheet('2027 Applications', [HEADERS]) },
     });
     expect(ctx.getApplicationsView('Director', 'code').applications).toEqual([]);
-    expect(ctx.sendOfferLetterEmails('Director', 'code', '2027-06-18', '2027-06-11')).toEqual({
+    expect(ctx.sendOfferLetterEmails('Director', 'code', '2027-06-18', '2027-06-11', '2027-06-04', '2027-06-25')).toEqual({
       success: true, sentTo: [], skipped: [],
     });
     expect(sentMail).toEqual([]);
@@ -137,24 +137,31 @@ describe('sendOfferLetterEmails', () => {
     const { ctx, sentMail, properties } = loadBackend({
       tabs: { '2027 Applications': makeSheet('2027 Applications', [HEADERS, applicantRow()]) },
     });
-    const result = ctx.sendOfferLetterEmails('Director', 'code', '2027-06-18', '2027-06-11');
+    const result = ctx.sendOfferLetterEmails('Director', 'code', '2027-06-18', '2027-06-11', '2027-06-04', '2027-06-25');
     expect(result.sentTo).toEqual(['Ada Lovelace']);
     expect(sentMail[0].subject).toBe('2027 Summer Paradise Offer Letter - Counselor');
     expect(sentMail[0].body).toContain('reserve 6/18 (Friday) from 10:00am to 4:00pm');
     expect(sentMail[0].body).toContain('reply to this email by 6/11/27');
+    expect(sentMail[0].body).toContain('social security card by 6/4');
+    expect(sentMail[0].body).toContain('submit it by 6/25');
+    expect(sentMail[0].body).toContain('no later than 6/25');
     expect(properties.OFFER_LETTER_TRAINING_DATE).toBe('2027-06-18');
     expect(properties.OFFER_LETTER_REPLY_DEADLINE).toBe('2027-06-11');
+    expect(properties.OFFER_LETTER_W4_SS_DEADLINE).toBe('2027-06-04');
+    expect(properties.OFFER_LETTER_REFERENCE_DEADLINE).toBe('2027-06-25');
   });
 
   it('refuses to send without current-year training and reply-by dates', () => {
     const { ctx, sentMail } = loadBackend({
       tabs: { '2027 Applications': makeSheet('2027 Applications', [HEADERS, applicantRow()]) },
     });
-    expect(ctx.sendOfferLetterEmails('Director', 'code', '', '2027-06-11').success).toBe(false);
-    expect(ctx.sendOfferLetterEmails('Director', 'code', '2026-06-19', '2027-06-11').success).toBe(false);
-    expect(ctx.sendOfferLetterEmails('Director', 'code', '2027-02-30', '2027-06-11').success).toBe(false);
-    expect(ctx.sendOfferLetterEmails('Director', 'code', '2027-06-18', '').success).toBe(false);
-    expect(ctx.sendOfferLetterEmails('Director', 'code', '2027-06-18', '2027-06-25').success).toBe(false);
+    expect(ctx.sendOfferLetterEmails('Director', 'code', '', '2027-06-11', '2027-06-04', '2027-06-25').success).toBe(false);
+    expect(ctx.sendOfferLetterEmails('Director', 'code', '2026-06-19', '2027-06-11', '2027-06-04', '2027-06-25').success).toBe(false);
+    expect(ctx.sendOfferLetterEmails('Director', 'code', '2027-02-30', '2027-06-11', '2027-06-04', '2027-06-25').success).toBe(false);
+    expect(ctx.sendOfferLetterEmails('Director', 'code', '2027-06-18', '', '2027-06-04', '2027-06-25').success).toBe(false);
+    expect(ctx.sendOfferLetterEmails('Director', 'code', '2027-06-18', '2027-06-25', '2027-06-04', '2027-06-25').success).toBe(false);
+    expect(ctx.sendOfferLetterEmails('Director', 'code', '2027-06-18', '2027-06-11', '', '2027-06-25').success).toBe(false);
+    expect(ctx.sendOfferLetterEmails('Director', 'code', '2027-06-18', '2027-06-11', '2027-06-04', '').success).toBe(false);
     expect(sentMail).toEqual([]);
   });
 
@@ -167,7 +174,7 @@ describe('sendOfferLetterEmails', () => {
       applicantRow({ 'First Name': 'Edsger', Email: 'not-an-email' }),
     ]);
     const { ctx, sentMail } = loadBackend({ tabs: { '2027 Applications': sheet } });
-    const result = ctx.sendOfferLetterEmails('Director', 'code', '2027-06-18', '2027-06-11');
+    const result = ctx.sendOfferLetterEmails('Director', 'code', '2027-06-18', '2027-06-11', '2027-06-04', '2027-06-25');
     expect(result.sentTo).toEqual([]);
     expect(sentMail).toEqual([]);
     expect(result.skipped.join(' ')).toContain('missing Title, Rate');

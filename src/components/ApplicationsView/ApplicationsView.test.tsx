@@ -80,13 +80,21 @@ describe('ApplicationsView', () => {
     await userEvent.type(screen.getByLabelText('Reply by date'), '2027-06-11');
 
     expect(screen.getByText('6/11 (Friday)')).toBeInTheDocument();
+    // Still blocked until W-4/SS and reference deadlines are picked.
+    expect(screen.getByRole('button', { name: 'Send Offer Letters' })).toBeDisabled();
+
+    await userEvent.type(screen.getByLabelText('W-4/SS deadline'), '2027-06-04');
+    await userEvent.type(screen.getByLabelText('Reference deadline'), '2027-06-25');
+
+    expect(screen.getByText('6/4 (Friday)')).toBeInTheDocument();
+    expect(screen.getByText('6/25 (Friday)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send Offer Letters' })).toBeEnabled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Send Offer Letters' }));
 
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('6/18 (Friday)'));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('reply by 6/11 (Friday)'));
-    expect(props.onSendOfferLetters).toHaveBeenCalledWith('2027-06-18', '2027-06-11');
+    expect(props.onSendOfferLetters).toHaveBeenCalledWith('2027-06-18', '2027-06-11', '2027-06-04', '2027-06-25');
     confirm.mockRestore();
   });
 
@@ -98,11 +106,15 @@ describe('ApplicationsView', () => {
         tabMissing: true,
         trainingDate: '2027-06-18',
         replyDeadline: '2027-06-11',
+        w4Deadline: '2027-06-04',
+        referenceDeadline: '2027-06-25',
       },
     });
 
     expect(screen.getByLabelText('Training date')).toHaveValue('2027-06-18');
     expect(screen.getByLabelText('Reply by date')).toHaveValue('2027-06-11');
+    expect(screen.getByLabelText('W-4/SS deadline')).toHaveValue('2027-06-04');
+    expect(screen.getByLabelText('Reference deadline')).toHaveValue('2027-06-25');
     expect(screen.getByText(/No "2027 Applications" tab yet/)).toBeInTheDocument();
   });
 

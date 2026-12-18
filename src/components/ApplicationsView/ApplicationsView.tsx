@@ -15,7 +15,7 @@ interface ApplicationsViewProps {
   onSync: () => void;
   onUpdateApplication: SaveApplication;
   offerLettersState: ActionState;
-  onSendOfferLetters: (trainingDate: string, replyDeadline: string) => void;
+  onSendOfferLetters: (trainingDate: string, replyDeadline: string, w4Deadline: string, referenceDeadline: string) => void;
   offerRepliesState: ActionState;
   onCheckOfferReplies: () => void;
   viewMode: ViewMode;
@@ -55,6 +55,8 @@ export default function ApplicationsView({
   // last date used, once the view data loads.
   const [trainingDate, setTrainingDate] = useState('');
   const [replyDeadline, setReplyDeadline] = useState('');
+  const [w4Deadline, setW4Deadline] = useState('');
+  const [referenceDeadline, setReferenceDeadline] = useState('');
 
   useEffect(() => {
     if (data?.trainingDate) {
@@ -63,24 +65,35 @@ export default function ApplicationsView({
     if (data?.replyDeadline) {
       setReplyDeadline((current) => current || data.replyDeadline || '');
     }
-  }, [data?.trainingDate, data?.replyDeadline]);
+    if (data?.w4Deadline) {
+      setW4Deadline((current) => current || data.w4Deadline || '');
+    }
+    if (data?.referenceDeadline) {
+      setReferenceDeadline((current) => current || data.referenceDeadline || '');
+    }
+  }, [data?.trainingDate, data?.replyDeadline, data?.w4Deadline, data?.referenceDeadline]);
 
   const trainingPreview = formatTrainingDatePreview(trainingDate);
   const replyPreview = formatTrainingDatePreview(replyDeadline);
+  const w4Preview = formatTrainingDatePreview(w4Deadline);
+  const referencePreview = formatTrainingDatePreview(referenceDeadline);
   const replyAfterTraining = Boolean(trainingDate && replyDeadline && replyDeadline > trainingDate);
-  const canSend = Boolean(trainingPreview && replyPreview) && !replyAfterTraining && !offerLettersState.loading;
+  const canSend =
+    Boolean(trainingPreview && replyPreview && w4Preview && referencePreview) &&
+    !replyAfterTraining &&
+    !offerLettersState.loading;
 
   function handleSend() {
-    if (!trainingPreview || !replyPreview) {
+    if (!trainingPreview || !replyPreview || !w4Preview || !referencePreview) {
       return;
     }
 
     if (
       window.confirm(
-        `Send offer letters with training on ${trainingPreview} from 10:00am to 4:00pm, reply by ${replyPreview}?`
+        `Send offer letters with training on ${trainingPreview} from 10:00am to 4:00pm, reply by ${replyPreview}, W-4/SS by ${w4Preview}, references by ${referencePreview}?`
       )
     ) {
-      onSendOfferLetters(trainingDate, replyDeadline);
+      onSendOfferLetters(trainingDate, replyDeadline, w4Deadline, referenceDeadline);
     }
   }
 
@@ -109,6 +122,26 @@ export default function ApplicationsView({
             aria-label="Reply by date"
           />
           {replyPreview && <span className="applications-training-preview">{replyPreview}</span>}
+        </label>
+        <label className="applications-training-date">
+          W-4/SS by
+          <input
+            type="date"
+            value={w4Deadline}
+            onChange={(event) => setW4Deadline(event.target.value)}
+            aria-label="W-4/SS deadline"
+          />
+          {w4Preview && <span className="applications-training-preview">{w4Preview}</span>}
+        </label>
+        <label className="applications-training-date">
+          References by
+          <input
+            type="date"
+            value={referenceDeadline}
+            onChange={(event) => setReferenceDeadline(event.target.value)}
+            aria-label="Reference deadline"
+          />
+          {referencePreview && <span className="applications-training-preview">{referencePreview}</span>}
         </label>
         <button type="button" className="tab" onClick={handleSend} disabled={!canSend}>
           {offerLettersState.loading ? 'Sending...' : 'Send Offer Letters'}

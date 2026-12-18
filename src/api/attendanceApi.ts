@@ -302,6 +302,8 @@ export interface ApplicationsViewData {
   // ("yyyy-mm-dd"), if any.
   trainingDate?: string;
   replyDeadline?: string;
+  w4Deadline?: string;
+  referenceDeadline?: string;
 }
 
 // The current year's Applications tab. Director-only, read-only.
@@ -328,13 +330,22 @@ export function syncScheduledTimes(name: string, code: string) {
 // the backend derives the training weekday for the letter. sentTo
 // are applicant names; skipped entries carry the reason.
 // Director-only.
-export function sendOfferLetters(name: string, code: string, trainingDate: string, replyDeadline: string) {
+export function sendOfferLetters(
+  name: string,
+  code: string,
+  trainingDate: string,
+  replyDeadline: string,
+  w4Deadline: string,
+  referenceDeadline: string
+) {
   return post<Result<{ sentTo: string[]; skipped: string[] }>>({
     action: 'sendOfferLetters',
     name,
     code,
     trainingDate,
     replyDeadline,
+    w4Deadline,
+    referenceDeadline,
   });
 }
 

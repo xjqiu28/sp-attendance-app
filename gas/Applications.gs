@@ -74,6 +74,8 @@ function missingHeadersError(missing) {
 
 const TRAINING_DATE_PROPERTY = 'OFFER_LETTER_TRAINING_DATE';
 const REPLY_DEADLINE_PROPERTY = 'OFFER_LETTER_REPLY_DEADLINE';
+const W4_SS_DEADLINE_PROPERTY = 'OFFER_LETTER_W4_SS_DEADLINE';
+const REFERENCE_DEADLINE_PROPERTY = 'OFFER_LETTER_REFERENCE_DEADLINE';
 
 /**
  * Parses a director-picked date ("yyyy-mm-dd", from the dashboard's
@@ -129,6 +131,19 @@ function formatReplyDeadline(replyDeadlineIso) {
   }
 
   return `${date.getMonth() + 1}/${date.getDate()}/${String(date.getFullYear() % 100).padStart(2, '0')}`;
+}
+
+/**
+ * A plain deadline for the offer letter, e.g. "6/5".
+ */
+function formatDeadline(deadlineIso) {
+  const date = parsePickedDate(deadlineIso);
+
+  if (!date) {
+    return null;
+  }
+
+  return `${date.getMonth() + 1}/${date.getDate()}`;
 }
 
 /**
@@ -212,6 +227,8 @@ function getApplicationsView(submittedName, submittedPersonalCode) {
   // picker is prefilled instead of starting blank every visit.
   const trainingDate = PropertiesService.getScriptProperties().getProperty(TRAINING_DATE_PROPERTY) || '';
   const replyDeadline = PropertiesService.getScriptProperties().getProperty(REPLY_DEADLINE_PROPERTY) || '';
+  const w4Deadline = PropertiesService.getScriptProperties().getProperty(W4_SS_DEADLINE_PROPERTY) || '';
+  const referenceDeadline = PropertiesService.getScriptProperties().getProperty(REFERENCE_DEADLINE_PROPERTY) || '';
 
   // Early in the year the new tab may not exist yet — that's an
   // empty state for the dashboard to explain, not an error.
@@ -223,6 +240,8 @@ function getApplicationsView(submittedName, submittedPersonalCode) {
       tabMissing: true,
       trainingDate: trainingDate,
       replyDeadline: replyDeadline,
+      w4Deadline: w4Deadline,
+      referenceDeadline: referenceDeadline,
     };
   }
 
@@ -236,7 +255,15 @@ function getApplicationsView(submittedName, submittedPersonalCode) {
   const lastRow = sheet.getLastRow();
 
   if (lastRow < 2) {
-    return { success: true, tabName: sheet.getName(), applications: [], trainingDate: trainingDate, replyDeadline: replyDeadline };
+    return {
+      success: true,
+      tabName: sheet.getName(),
+      applications: [],
+      trainingDate: trainingDate,
+      replyDeadline: replyDeadline,
+      w4Deadline: w4Deadline,
+      referenceDeadline: referenceDeadline,
+    };
   }
 
   const rows = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
@@ -246,7 +273,15 @@ function getApplicationsView(submittedName, submittedPersonalCode) {
     .filter((entry) => entry.firstName || entry.lastName)
     .sort((a, b) => a.firstName.localeCompare(b.firstName));
 
-  return { success: true, tabName: sheet.getName(), applications: applications, trainingDate: trainingDate, replyDeadline: replyDeadline };
+  return {
+    success: true,
+    tabName: sheet.getName(),
+    applications: applications,
+    trainingDate: trainingDate,
+    replyDeadline: replyDeadline,
+    w4Deadline: w4Deadline,
+    referenceDeadline: referenceDeadline,
+  };
 }
 
 /**
@@ -496,7 +531,7 @@ function runScheduledApplicationsSync() {
  * row is skipped with the reason reported, never sent an
  * incomplete letter.
  */
-function sendOfferLetterEmails(submittedName, submittedPersonalCode, trainingDateIso, replyDeadlineIso) {
+function sendOfferLetterEmails(submittedName, submittedPersonalCode, trainingDateIso, replyDeadlineIso, w4DeadlineIso, referenceDeadlineIso) {
   const auth = authorizeDirector(submittedName, submittedPersonalCode);
 
   if (!auth.authorized) {
@@ -518,6 +553,24 @@ function sendOfferLetterEmails(submittedName, submittedPersonalCode, trainingDat
     return {
       success: false,
       error: 'Pick this year\'s reply-by date in the dashboard before sending offer letters.',
+    };
+  }
+
+  const w4Deadline = formatDeadline(w4DeadlineIso);
+
+  if (!w4Deadline) {
+    return {
+      success: false,
+      error: 'Pick this year\'s W-4/SS deadline in the dashboard before sending offer letters.',
+    };
+  }
+
+  const referenceDeadline = formatDeadline(referenceDeadlineIso);
+
+  if (!referenceDeadline) {
+    return {
+      success: false,
+      error: 'Pick this year\'s reference deadline in the dashboard before sending offer letters.',
     };
   }
 
@@ -546,6 +599,8 @@ function sendOfferLetterEmails(submittedName, submittedPersonalCode, trainingDat
   // Remember the picked date so the dashboard prefills it next time.
   PropertiesService.getScriptProperties().setProperty(TRAINING_DATE_PROPERTY, String(trainingDateIso).trim());
   PropertiesService.getScriptProperties().setProperty(REPLY_DEADLINE_PROPERTY, String(replyDeadlineIso).trim());
+  PropertiesService.getScriptProperties().setProperty(W4_SS_DEADLINE_PROPERTY, String(w4DeadlineIso).trim());
+  PropertiesService.getScriptProperties().setProperty(REFERENCE_DEADLINE_PROPERTY, String(referenceDeadlineIso).trim());
 
   const lastRow = sheet.getLastRow();
 
@@ -642,16 +697,16 @@ function sendOfferLetterEmails(submittedName, submittedPersonalCode, trainingDat
 
       Please reserve ${trainingDate} from ${OFFER_LETTER_TRAINING_TIME} for job-related training at ${OFFER_LETTER_TRAINING_LOCATION}. Lunch will be provided.
 
-      If you received and accepted the full time or part time pay position, please also fill out the https://www.irs.gov/pub/irs-pdf/fw4.pdf along with a copy of the social security card by ${OFFER_LETTER_W4_SS_DEADLINE}.
+      If you received and accepted the full time or part time pay position, please also fill out the https://www.irs.gov/pub/irs-pdf/fw4.pdf along with a copy of the social security card by ${w4Deadline}.
 
       Instruction on submitting the w4 form and Social Security Card:
       1) Fill out and save the w4 form as Last name, First name w4
       2) Save the social security card as Last name, First name SS
       3) Attach the above two files by replying to this email when you accept or decline the position offer.
 
-      If you are missing reference form, please reach out to your references and have them to submit it by ${OFFER_LETTER_REFERENCE_DEADLINE}. They can search ${TIMESHEET_REPORT_EMAIL} to look for the original reference email sent to them when you submitted the application.
+      If you are missing reference form, please reach out to your references and have them to submit it by ${referenceDeadline}. They can search ${TIMESHEET_REPORT_EMAIL} to look for the original reference email sent to them when you submitted the application.
 
-      All other missing forms submit it ASAP, and no later than ${OFFER_LETTER_MISSING_DOCS_DEADLINE}.
+      All other missing forms submit it ASAP, and no later than ${referenceDeadline}.
 
       Please do not hesitate to reach out with any questions. May God prepare your servant's heart to glorify His name and demonstrate His faithfulness this summer.
 

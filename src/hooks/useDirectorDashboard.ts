@@ -698,7 +698,12 @@ export default function useDirectorDashboard({ onRosterChange }: { onRosterChang
   // rows already loaded into applicationsData (Sent, Accept/Decline) —
   // simplest to just reload the whole view afterward rather than
   // trying to patch individual entries from a bare name/email list.
-  async function handleSendOfferLetters(trainingDate: string, replyDeadline: string) {
+  async function handleSendOfferLetters(
+    trainingDate: string,
+    replyDeadline: string,
+    w4Deadline: string,
+    referenceDeadline: string
+  ) {
     if (!credentials) {
       return;
     }
@@ -706,7 +711,7 @@ export default function useDirectorDashboard({ onRosterChange }: { onRosterChang
     setOfferLettersState({ loading: true, message: null, error: null });
 
     try {
-      const result = await sendOfferLetters(credentials.name, credentials.code, trainingDate, replyDeadline);
+      const result = await sendOfferLetters(credentials.name, credentials.code, trainingDate, replyDeadline, w4Deadline, referenceDeadline);
 
       if (result.success) {
         const summary =
