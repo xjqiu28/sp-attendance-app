@@ -103,6 +103,7 @@ export default function ApplicationsView({
         <button type="button" className="tab" onClick={onSync} disabled={syncState.loading}>
           {syncState.loading ? 'Syncing...' : 'Sync Scheduled Times'}
         </button>
+        <div className="applications-date-pickers">
         <label className="applications-training-date">
           Training date
           <input
@@ -143,6 +144,7 @@ export default function ApplicationsView({
           />
           {referencePreview && <span className="applications-training-preview">{referencePreview}</span>}
         </label>
+        </div>
         <button type="button" className="tab" onClick={handleSend} disabled={!canSend}>
           {offerLettersState.loading ? 'Sending...' : 'Send Offer Letters'}
         </button>

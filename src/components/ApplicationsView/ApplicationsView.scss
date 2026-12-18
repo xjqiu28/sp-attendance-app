@@ -20,12 +20,22 @@
   }
 }
 
-// Director-picked training date, sitting with the Send button it
-// gates. The weekday preview shows exactly what the letter will say.
-.applications-training-date {
-  display: flex;
+// Director-picked offer-letter dates, sitting with the Send button
+// they gate. One grid for all four rows (label / input / weekday
+// preview) so the inputs line up in a column on phone and desktop
+// instead of following each label's width.
+.applications-date-pickers {
+  display: grid;
+  grid-template-columns: max-content max-content max-content;
   align-items: center;
-  gap: 8px;
+  gap: 8px 10px;
+}
+
+.applications-training-date {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
   font-size: 13px;
   font-weight: 600;
   color: vars.$color-text-secondary;
