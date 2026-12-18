@@ -33,16 +33,102 @@ function getCurrentApplicationsTabName() {
   return `${new Date().getFullYear()} ${APPLICATIONS_TAB_SUFFIX}`;
 }
 
+/**
+ * The current year's Applications tab, or null if it doesn't exist
+ * yet. That's a normal state early in the year — the new tab (and
+ * its data) may not be created until weeks after January 1 — so
+ * callers decide whether missing is an error (director actions) or
+ * a quiet no-op (the unattended triggers).
+ */
+function findApplicationsSheet() {
+  return getApplicationsSpreadsheet().getSheetByName(getCurrentApplicationsTabName());
+}
+
 function getApplicationsSheet() {
-  const spreadsheet = getApplicationsSpreadsheet();
-  const tabName = getCurrentApplicationsTabName();
-  const sheet = spreadsheet.getSheetByName(tabName);
+  const sheet = findApplicationsSheet();
 
   if (!sheet) {
-    throw new Error(`No "${tabName}" tab found in the Applications spreadsheet. Create one for this year first.`);
+    throw new Error(
+      `No "${getCurrentApplicationsTabName()}" tab found in the Applications spreadsheet. Create one for this year first.`
+    );
   }
 
   return sheet;
+}
+
+/**
+ * Header names from APPLICATIONS_HEADERS that are absent from the
+ * sheet, in the order given. A renamed/deleted header otherwise
+ * reads as blank fields everywhere, which is how incomplete offer
+ * letters get sent — callers surface this instead.
+ */
+function missingApplicationHeaders(columnIndexes, requiredKeys) {
+  return requiredKeys
+    .filter((key) => columnIndexes[APPLICATIONS_HEADERS[key]] === undefined)
+    .map((key) => APPLICATIONS_HEADERS[key]);
+}
+
+function missingHeadersError(missing) {
+  return `The Applications sheet is missing required header(s): ${missing.join(', ')}.`;
+}
+
+const TRAINING_DATE_PROPERTY = 'OFFER_LETTER_TRAINING_DATE';
+const REPLY_DEADLINE_PROPERTY = 'OFFER_LETTER_REPLY_DEADLINE';
+
+/**
+ * Parses a director-picked date ("yyyy-mm-dd", from the dashboard's
+ * date pickers). Returns null for anything that isn't a real date
+ * in the current year — a stale date from last cycle must never go
+ * out in an offer letter.
+ */
+function parsePickedDate(isoDate) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
+
+  if (!match) {
+    return null;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+
+  const isRealDate = date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+
+  if (!isRealDate || year !== new Date().getFullYear()) {
+    return null;
+  }
+
+  return date;
+}
+
+/**
+ * The training date for the offer letter, with its weekday derived
+ * from the calendar, e.g. "6/18 (Friday)".
+ */
+function formatTrainingDate(trainingDateIso) {
+  const date = parsePickedDate(trainingDateIso);
+
+  if (!date) {
+    return null;
+  }
+
+  const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][date.getDay()];
+
+  return `${date.getMonth() + 1}/${date.getDate()} (${weekday})`;
+}
+
+/**
+ * The reply-by deadline for the offer letter, e.g. "6/25/27".
+ */
+function formatReplyDeadline(replyDeadlineIso) {
+  const date = parsePickedDate(replyDeadlineIso);
+
+  if (!date) {
+    return null;
+  }
+
+  return `${date.getMonth() + 1}/${date.getDate()}/${String(date.getFullYear() % 100).padStart(2, '0')}`;
 }
 
 /**
@@ -117,16 +203,40 @@ function getApplicationsView(submittedName, submittedPersonalCode) {
   let sheet;
 
   try {
-    sheet = getApplicationsSheet();
+    sheet = findApplicationsSheet();
   } catch (error) {
     return { success: false, error: error.message };
   }
 
+  // Last training date the director picked, so the dashboard's date
+  // picker is prefilled instead of starting blank every visit.
+  const trainingDate = PropertiesService.getScriptProperties().getProperty(TRAINING_DATE_PROPERTY) || '';
+  const replyDeadline = PropertiesService.getScriptProperties().getProperty(REPLY_DEADLINE_PROPERTY) || '';
+
+  // Early in the year the new tab may not exist yet — that's an
+  // empty state for the dashboard to explain, not an error.
+  if (!sheet) {
+    return {
+      success: true,
+      tabName: getCurrentApplicationsTabName(),
+      applications: [],
+      tabMissing: true,
+      trainingDate: trainingDate,
+      replyDeadline: replyDeadline,
+    };
+  }
+
   const columnIndexes = getColumnIndexes(sheet);
+  const missing = missingApplicationHeaders(columnIndexes, Object.keys(APPLICATIONS_HEADERS));
+
+  if (missing.length > 0) {
+    return { success: false, error: missingHeadersError(missing) };
+  }
+
   const lastRow = sheet.getLastRow();
 
   if (lastRow < 2) {
-    return { success: true, tabName: sheet.getName(), applications: [] };
+    return { success: true, tabName: sheet.getName(), applications: [], trainingDate: trainingDate, replyDeadline: replyDeadline };
   }
 
   const rows = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
@@ -136,7 +246,7 @@ function getApplicationsView(submittedName, submittedPersonalCode) {
     .filter((entry) => entry.firstName || entry.lastName)
     .sort((a, b) => a.firstName.localeCompare(b.firstName));
 
-  return { success: true, tabName: sheet.getName(), applications: applications };
+  return { success: true, tabName: sheet.getName(), applications: applications, trainingDate: trainingDate, replyDeadline: replyDeadline };
 }
 
 /**
@@ -199,6 +309,14 @@ function updateApplication(submittedName, submittedPersonalCode, targetEmail, up
     ss: APPLICATIONS_HEADERS.ss,
     w4Forms: APPLICATIONS_HEADERS.w4Forms,
   };
+
+  const missingEditable = Object.keys(updates || {})
+    .filter((field) => editableHeaders[field] !== undefined && columnIndexes[editableHeaders[field]] === undefined)
+    .map((field) => editableHeaders[field]);
+
+  if (missingEditable.length > 0) {
+    return { success: false, error: missingHeadersError(missingEditable) };
+  }
 
   Object.keys(updates || {}).forEach((field) => {
     const header = editableHeaders[field];
@@ -352,7 +470,15 @@ function createApplicationsScheduleSyncTrigger() {
  * trigger in this project (AutoSignOut.gs, WeeklyReport.gs).
  */
 function runScheduledApplicationsSync() {
-  performScheduledTimesSync(getApplicationsSheet(), getAttendanceSheet());
+  const sheet = findApplicationsSheet();
+
+  // No tab for this year yet — nothing to sync, and not an error
+  // worth failing the trigger (and emailing about) every 6 hours.
+  if (!sheet) {
+    return;
+  }
+
+  performScheduledTimesSync(sheet, getAttendanceSheet());
 }
 
 /**
@@ -361,12 +487,45 @@ function runScheduledApplicationsSync() {
  * email goes out — so this is safe to run again without re-sending
  * anyone. Ported from the original standalone HR onboarding script
  * that this feature replaces. Director-only.
+ *
+ * trainingDateIso and replyDeadlineIso ("yyyy-mm-dd") are the
+ * training date and reply-by deadline the director picked in the
+ * dashboard; the training weekday in the letter is derived from
+ * the picked date. Anyone already sent, already Accept/Decline,
+ * missing a required field, or sharing an email with an earlier
+ * row is skipped with the reason reported, never sent an
+ * incomplete letter.
  */
-function sendOfferLetterEmails(submittedName, submittedPersonalCode) {
+function sendOfferLetterEmails(submittedName, submittedPersonalCode, trainingDateIso, replyDeadlineIso) {
   const auth = authorizeDirector(submittedName, submittedPersonalCode);
 
   if (!auth.authorized) {
     return { success: false, error: auth.error };
+  }
+
+  const trainingDate = formatTrainingDate(trainingDateIso);
+
+  if (!trainingDate) {
+    return {
+      success: false,
+      error: 'Pick this year\'s training date in the dashboard before sending offer letters.',
+    };
+  }
+
+  const replyDeadline = formatReplyDeadline(replyDeadlineIso);
+
+  if (!replyDeadline) {
+    return {
+      success: false,
+      error: 'Pick this year\'s reply-by date in the dashboard before sending offer letters.',
+    };
+  }
+
+  if (parsePickedDate(replyDeadlineIso) > parsePickedDate(trainingDateIso)) {
+    return {
+      success: false,
+      error: 'The reply-by date is after the training date. Pick a reply-by date on or before training.',
+    };
   }
 
   let sheet;
@@ -378,6 +537,16 @@ function sendOfferLetterEmails(submittedName, submittedPersonalCode) {
   }
 
   const columnIndexes = getColumnIndexes(sheet);
+  const missing = missingApplicationHeaders(columnIndexes, Object.keys(APPLICATIONS_HEADERS));
+
+  if (missing.length > 0) {
+    return { success: false, error: missingHeadersError(missing) };
+  }
+
+  // Remember the picked date so the dashboard prefills it next time.
+  PropertiesService.getScriptProperties().setProperty(TRAINING_DATE_PROPERTY, String(trainingDateIso).trim());
+  PropertiesService.getScriptProperties().setProperty(REPLY_DEADLINE_PROPERTY, String(replyDeadlineIso).trim());
+
   const lastRow = sheet.getLastRow();
 
   if (lastRow < 2) {
@@ -386,10 +555,10 @@ function sendOfferLetterEmails(submittedName, submittedPersonalCode) {
 
   const rows = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
   const year = new Date().getFullYear();
-  const yearSuffix = year % 100;
 
   const sentTo = [];
   const skipped = [];
+  const seenEmails = {};
 
   rows.forEach((row, index) => {
     const firstName = String(row[columnIndexes[APPLICATIONS_HEADERS.firstName]]).trim();
@@ -406,12 +575,28 @@ function sendOfferLetterEmails(submittedName, submittedPersonalCode) {
       return;
     }
 
+    const acceptDecline = String(row[columnIndexes[APPLICATIONS_HEADERS.acceptDecline]]).trim();
+
+    if (acceptDecline) {
+      skipped.push(`${applicant} (already marked ${acceptDecline})`);
+      return;
+    }
+
     const email = row[columnIndexes[APPLICATIONS_HEADERS.email]];
 
     if (!isValidEmail(email)) {
-      skipped.push(applicant);
+      skipped.push(`${applicant} (invalid/missing email)`);
       return;
     }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+
+    if (seenEmails[normalizedEmail]) {
+      skipped.push(`${applicant} (duplicate email)`);
+      return;
+    }
+
+    seenEmails[normalizedEmail] = true;
 
     const title = row[columnIndexes[APPLICATIONS_HEADERS.title]];
     const date = row[columnIndexes[APPLICATIONS_HEADERS.dateInformation]];
@@ -420,6 +605,23 @@ function sendOfferLetterEmails(submittedName, submittedPersonalCode) {
     const paidHours = row[columnIndexes[APPLICATIONS_HEADERS.paidHours]];
     const volunteerHours = row[columnIndexes[APPLICATIONS_HEADERS.volunteerHours]];
     const missingDocuments = row[columnIndexes[APPLICATIONS_HEADERS.missingDocuments]];
+
+    const requiredFields = {
+      Title: title,
+      'Date Information': date,
+      Time: time,
+      Rate: rate,
+      'Paid Hours': paidHours,
+      'Volunteer Hours': volunteerHours,
+    };
+    const blankFields = Object.keys(requiredFields).filter(
+      (field) => requiredFields[field] === '' || requiredFields[field] === null || requiredFields[field] === undefined
+    );
+
+    if (blankFields.length > 0) {
+      skipped.push(`${applicant} (missing ${blankFields.join(', ')})`);
+      return;
+    }
 
     const subject = `${year} Summer Paradise Offer Letter - ${title}`;
     const plainTextBody = `Dear ${applicant},
@@ -436,9 +638,9 @@ function sendOfferLetterEmails(submittedName, submittedPersonalCode) {
       Volunteer Hours per Week: ${volunteerHours}
       Missing Documents: ${missingDocuments}
 
-      If you would like to accept this position, please reply to this email by ${OFFER_LETTER_REPLY_DEADLINE}/${yearSuffix} (Choices: Accept or Decline). Please be professional and do not discuss your salary with others.
+      If you would like to accept this position, please reply to this email by ${replyDeadline} (Choices: Accept or Decline). Please be professional and do not discuss your salary with others.
 
-      Please reserve ${OFFER_LETTER_TRAINING_DATE} for job-related training at ${OFFER_LETTER_TRAINING_LOCATION}. Lunch will be provided.
+      Please reserve ${trainingDate} from ${OFFER_LETTER_TRAINING_TIME} for job-related training at ${OFFER_LETTER_TRAINING_LOCATION}. Lunch will be provided.
 
       If you received and accepted the full time or part time pay position, please also fill out the https://www.irs.gov/pub/irs-pdf/fw4.pdf along with a copy of the social security card by ${OFFER_LETTER_W4_SS_DEADLINE}.
 
@@ -514,7 +716,13 @@ function checkOfferReplies(submittedName, submittedPersonalCode) {
  * runScheduledApplicationsSync above.
  */
 function runScheduledOfferRepliesCheck() {
-  performOfferRepliesCheck(getApplicationsSheet());
+  const sheet = findApplicationsSheet();
+
+  if (!sheet) {
+    return;
+  }
+
+  performOfferRepliesCheck(sheet);
 }
 
 /**
@@ -615,12 +823,18 @@ function applyAcceptDecline(sheet, emailColumnIndex, acceptDeclineColumnIndex, p
       continue;
     }
 
-    if (plainBody.includes('accept')) {
+    // Whole words only: "unacceptable" must not read as Accept.
+    // A reply containing both is ambiguous — leave it for a human
+    // instead of guessing.
+    const saysAccept = /\baccept(?:s|ed|ing)?\b/.test(plainBody);
+    const saysDecline = /\bdecline(?:s|d)?\b|\bdeclining\b/.test(plainBody);
+
+    if (saysAccept && !saysDecline) {
       sheet.getRange(i + 2, acceptDeclineColumnIndex + 1).setValue('Accept');
       return true;
     }
 
-    if (plainBody.includes('decline')) {
+    if (saysDecline && !saysAccept) {
       sheet.getRange(i + 2, acceptDeclineColumnIndex + 1).setValue('Decline');
       return true;
     }
