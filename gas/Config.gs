@@ -121,7 +121,6 @@ const OFFER_LETTER_SENDER_NAME = 'Wendy Wong';
 // drift out of sync with the calendar year to year.
 const OFFER_LETTER_TRAINING_TIME = '10:00am to 4:00pm';
 const OFFER_LETTER_TRAINING_LOCATION = '4300 171st Street, Flushing, NY 11358 (Logos Community Church)';
-const OFFER_LETTER_W4_SS_DEADLINE = '6/5';
-const OFFER_LETTER_REFERENCE_DEADLINE = '6/26';
-const OFFER_LETTER_MISSING_DOCS_DEADLINE = '6/26';
+// The W-4/SS and reference/missing-docs deadlines are likewise
+// director-picked in the dashboard — nothing date-like hardcoded.
 const OFFER_LETTER_ATTENDANCE_FORM_URL = 'https://forms.gle/GwwXfUto9JrbBrxr6';
