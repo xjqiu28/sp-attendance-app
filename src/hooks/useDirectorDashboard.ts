@@ -16,8 +16,8 @@ import {
   syncScheduledTimes,
   sendOfferLetters,
   checkOfferReplies,
-  type Application,
   type ApplicationUpdates,
+  type ApplicationsViewData,
   type DailyView,
   type EditDayView,
   type Failure,
@@ -143,9 +143,7 @@ export default function useDirectorDashboard({ onRosterChange }: { onRosterChang
   const [workHoursError, setWorkHoursError] = useState<string | null>(null);
 
   // 'Applications' mode's own data, independent of the others.
-  const [applicationsData, setApplicationsData] = useState<Loaded<{ tabName: string; applications: Application[] }> | null>(
-    null
-  );
+  const [applicationsData, setApplicationsData] = useState<Loaded<ApplicationsViewData> | null>(null);
   const [applicationsLoading, setApplicationsLoading] = useState(false);
   const [applicationsError, setApplicationsError] = useState<string | null>(null);
   const [syncScheduleState, setSyncScheduleState] = useState<ActionState>(IDLE_ACTION);
@@ -700,7 +698,7 @@ export default function useDirectorDashboard({ onRosterChange }: { onRosterChang
   // rows already loaded into applicationsData (Sent, Accept/Decline) —
   // simplest to just reload the whole view afterward rather than
   // trying to patch individual entries from a bare name/email list.
-  async function handleSendOfferLetters() {
+  async function handleSendOfferLetters(trainingDate: string) {
     if (!credentials) {
       return;
     }
@@ -708,15 +706,14 @@ export default function useDirectorDashboard({ onRosterChange }: { onRosterChang
     setOfferLettersState({ loading: true, message: null, error: null });
 
     try {
-      const result = await sendOfferLetters(credentials.name, credentials.code);
+      const result = await sendOfferLetters(credentials.name, credentials.code, trainingDate);
 
       if (result.success) {
         const summary =
           result.sentTo.length > 0
             ? `Sent ${result.sentTo.length} offer letter${result.sentTo.length === 1 ? '' : 's'}: ${result.sentTo.join(', ')}.`
-            : 'Nothing to send — everyone already has one.';
-        const skippedNote =
-          result.skipped.length > 0 ? ` Skipped (invalid/missing email): ${result.skipped.join(', ')}.` : '';
+            : 'Nothing to send — no eligible applicants.';
+        const skippedNote = result.skipped.length > 0 ? ` Skipped: ${result.skipped.join('; ')}.` : '';
 
         setOfferLettersState({ loading: false, message: summary + skippedNote, error: null });
         loadApplications(credentials, { force: true });

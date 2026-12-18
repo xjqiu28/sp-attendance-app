@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import ApplicationCard, { type SaveApplication } from '../ApplicationCard/ApplicationCard.tsx';
-import type { Application } from '@/api/attendanceApi.ts';
+import type { ApplicationsViewData } from '@/api/attendanceApi.ts';
 import type { ActionState, ViewMode } from '@/hooks/useDirectorDashboard.ts';
 import StatusMessage from '../StatusMessage/StatusMessage.tsx';
 import '@/App.scss'; // .tab, reused here for the sync button's base look
@@ -7,17 +8,33 @@ import '@/styles/CardGrid.scss';
 import './ApplicationsView.scss';
 
 interface ApplicationsViewProps {
-  data: { applications: Application[] } | null;
+  data: ApplicationsViewData | null;
   loading: boolean;
   error: string | null;
   syncState: ActionState;
   onSync: () => void;
   onUpdateApplication: SaveApplication;
   offerLettersState: ActionState;
-  onSendOfferLetters: () => void;
+  onSendOfferLetters: (trainingDate: string) => void;
   offerRepliesState: ActionState;
   onCheckOfferReplies: () => void;
   viewMode: ViewMode;
+}
+
+// "2027-06-18" -> "6/18 (Friday)", the same wording the offer
+// letter uses. Parsed as UTC so the weekday never shifts with the
+// viewer's timezone.
+export function formatTrainingDatePreview(isoDate: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+
+  if (!match) {
+    return null;
+  }
+
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  const weekday = date.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+
+  return `${Number(match[2])}/${Number(match[3])} (${weekday})`;
 }
 
 export default function ApplicationsView({
@@ -33,13 +50,47 @@ export default function ApplicationsView({
   onCheckOfferReplies,
   viewMode,
 }: ApplicationsViewProps) {
+  // The director picks the training date here before sending; the
+  // backend derives its weekday for the letter. Prefilled with the
+  // last date used, once the view data loads.
+  const [trainingDate, setTrainingDate] = useState('');
+
+  useEffect(() => {
+    if (data?.trainingDate) {
+      setTrainingDate((current) => current || data.trainingDate || '');
+    }
+  }, [data?.trainingDate]);
+
+  const trainingPreview = formatTrainingDatePreview(trainingDate);
+  const canSend = Boolean(trainingPreview) && !offerLettersState.loading;
+
+  function handleSend() {
+    if (!trainingPreview) {
+      return;
+    }
+
+    if (window.confirm(`Send offer letters with training on ${trainingPreview} from 10:00am to 4:00pm?`)) {
+      onSendOfferLetters(trainingDate);
+    }
+  }
+
   return (
     <div className="applications-view">
       <div className="applications-view-toolbar">
         <button type="button" className="tab" onClick={onSync} disabled={syncState.loading}>
           {syncState.loading ? 'Syncing...' : 'Sync Scheduled Times'}
         </button>
-        <button type="button" className="tab" onClick={onSendOfferLetters} disabled={offerLettersState.loading}>
+        <label className="applications-training-date">
+          Training date
+          <input
+            type="date"
+            value={trainingDate}
+            onChange={(event) => setTrainingDate(event.target.value)}
+            aria-label="Training date"
+          />
+          {trainingPreview && <span className="applications-training-preview">{trainingPreview}</span>}
+        </label>
+        <button type="button" className="tab" onClick={handleSend} disabled={!canSend}>
           {offerLettersState.loading ? 'Sending...' : 'Send Offer Letters'}
         </button>
         <button type="button" className="tab" onClick={onCheckOfferReplies} disabled={offerRepliesState.loading}>
@@ -57,6 +108,13 @@ export default function ApplicationsView({
       </div>
 
       {error && <StatusMessage text={error} type="error" />}
+
+      {data?.tabMissing && (
+        <StatusMessage
+          text={`No "${data.tabName}" tab yet. Create it in the Applications spreadsheet when the new year's data is ready.`}
+          type=""
+        />
+      )}
 
       {loading ? (
         <StatusMessage text="Loading..." type="" />

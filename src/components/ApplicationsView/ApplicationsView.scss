@@ -20,6 +20,28 @@
   }
 }
 
+// Director-picked training date, sitting with the Send button it
+// gates. The weekday preview shows exactly what the letter will say.
+.applications-training-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: vars.$color-text-secondary;
+  margin: 0;
+
+  input {
+    width: auto;
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+}
+
+.applications-training-preview {
+  color: vars.$color-primary;
+}
+
 .applications-view-toolbar-messages {
   display: flex;
   flex-direction: column;
