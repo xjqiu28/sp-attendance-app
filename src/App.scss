@@ -74,5 +74,13 @@
     background: vars.$color-surface;
     color: vars.$color-primary;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+
+    // The global button:hover rule in LoginCard.scss otherwise wins on
+    // specificity and turns the active tab's background dark orange
+    // behind its orange text.
+    &:hover {
+      background: vars.$color-surface;
+      color: vars.$color-primary;
+    }
   }
 }

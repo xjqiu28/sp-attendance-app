@@ -52,6 +52,13 @@
   &.active {
     background: rgba(239, 75, 37, 0.1);
     color: vars.$color-primary;
+
+    // Same global button:hover specificity issue as .tab.active in
+    // App.scss — keep the active item readable on hover.
+    &:hover {
+      background: rgba(239, 75, 37, 0.1);
+      color: vars.$color-primary;
+    }
   }
 }
 
