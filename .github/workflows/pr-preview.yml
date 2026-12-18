@@ -1,0 +1,61 @@
+name: Deploy PR preview
+
+# Ephemeral preview of every pull request, published under
+# pr-preview/pr-<number>/ on the gh-pages branch and linked in a
+# sticky PR comment, so changes can be tested on a phone before
+# merging. The preview is removed when the PR closes.
+#
+# One-time setup: Settings > Pages > Source must be
+# "Deploy from a branch" (gh-pages), and Settings > Actions >
+# General > Workflow permissions must allow write access.
+#
+# The preview points at the staging Apps Script deployment when the
+# STAGING_WEB_APP_URL secret is set; otherwise it falls back to the
+# production backend in src/config.js, where actions are real. The
+# build stamps an environment badge either way.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: preview-${{ github.ref }}
+
+jobs:
+  deploy-preview:
+    # Fork PRs get a read-only token and can't deploy previews.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        if: github.event.action != 'closed'
+        with:
+          node-version: 20
+
+      - if: github.event.action != 'closed'
+        run: npm install
+      # A failing test stops the preview, same as the real deploy.
+      - if: github.event.action != 'closed'
+        run: npm test
+      - if: github.event.action != 'closed'
+        run: npm run typecheck
+      - if: github.event.action != 'closed'
+        run: npm run build
+        env:
+          VITE_ENVIRONMENT: PR preview
+          VITE_WEB_APP_URL: ${{ secrets.STAGING_WEB_APP_URL }}
+
+      - name: Deploy preview
+        uses: rossjrw/pr-preview-action@v1
+        with:
+          source-dir: ./dist/
+          preview-branch: gh-pages
+          umbrella-dir: pr-preview
+          action: auto
+          comment: true
+          qr-code: true

@@ -20,6 +20,39 @@
   }
 }
 
+// Director-picked offer-letter dates, sitting with the Send button
+// they gate. Horizontal row of label-over-input fields that wraps
+// on narrow screens, instead of a tall vertical stack.
+.applications-date-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  // Own row under the toolbar buttons — sharing their row crowds it.
+  flex-basis: 100%;
+  order: 1;
+}
+
+.applications-training-date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: vars.$color-text-secondary;
+  margin: 0;
+
+  input {
+    width: auto;
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+}
+
+.applications-training-preview {
+  color: vars.$color-primary;
+}
+
 .applications-view-toolbar-messages {
   display: flex;
   flex-direction: column;

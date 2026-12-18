@@ -1,21 +1,26 @@
 name: Deploy to GitHub Pages
 
+# Publishes main to the root of the gh-pages branch. PR previews
+# live under pr-preview/ on the same branch (pr-preview.yml), so
+# this deploy must not clean that directory away.
+#
+# One-time setup: Settings > Pages > Source must be
+# "Deploy from a branch" (gh-pages).
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,16 +35,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
-      - uses: actions/upload-pages-artifact@v3
+      - name: Deploy to gh-pages
+        uses: JamesIves/github-pages-deploy-action@v4
         with:
-          path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          branch: gh-pages
+          folder: dist
+          clean-exclude: pr-preview

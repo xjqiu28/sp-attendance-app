@@ -293,9 +293,22 @@ export function unapproveWeek(name: string, code: string, targetName: string, we
   return post<Result<MessageResult>>({ action: 'unapproveWeek', name, code, targetName, weekStart });
 }
 
+export interface ApplicationsViewData {
+  tabName: string;
+  applications: Application[];
+  // True early in the year, before the new year's tab is created.
+  tabMissing?: boolean;
+  // Last training date / reply-by date the director picked
+  // ("yyyy-mm-dd"), if any.
+  trainingDate?: string;
+  replyDeadline?: string;
+  w4Deadline?: string;
+  referenceDeadline?: string;
+}
+
 // The current year's Applications tab. Director-only, read-only.
 export function getApplicationsView(name: string, code: string) {
-  return post<Result<{ tabName: string; applications: Application[] }>>({ action: 'applicationsView', name, code });
+  return post<Result<ApplicationsViewData>>({ action: 'applicationsView', name, code });
 }
 
 // Updates one applicant's editable tracking fields (matched by email)
@@ -311,11 +324,29 @@ export function syncScheduledTimes(name: string, code: string) {
   return post<Result<{ updatedNames: string[]; skippedNames: string[] }>>({ action: 'syncScheduledTimes', name, code });
 }
 
-// Emails an offer letter to every applicant whose Sent column isn't
-// already "sent" (safe to run repeatedly). sentTo/skipped are applicant
-// names. Director-only.
-export function sendOfferLetters(name: string, code: string) {
-  return post<Result<{ sentTo: string[]; skipped: string[] }>>({ action: 'sendOfferLetters', name, code });
+// Emails an offer letter to every eligible applicant whose Sent
+// column isn't already "sent" (safe to run repeatedly). trainingDate
+// and replyDeadline are the director-picked dates ("yyyy-mm-dd");
+// the backend derives the training weekday for the letter. sentTo
+// are applicant names; skipped entries carry the reason.
+// Director-only.
+export function sendOfferLetters(
+  name: string,
+  code: string,
+  trainingDate: string,
+  replyDeadline: string,
+  w4Deadline: string,
+  referenceDeadline: string
+) {
+  return post<Result<{ sentTo: string[]; skipped: string[] }>>({
+    action: 'sendOfferLetters',
+    name,
+    code,
+    trainingDate,
+    replyDeadline,
+    w4Deadline,
+    referenceDeadline,
+  });
 }
 
 // Scans Gmail for unread offer-letter replies and fills in each
