@@ -298,8 +298,10 @@ export interface ApplicationsViewData {
   applications: Application[];
   // True early in the year, before the new year's tab is created.
   tabMissing?: boolean;
-  // Last training date the director picked ("yyyy-mm-dd"), if any.
+  // Last training date / reply-by date the director picked
+  // ("yyyy-mm-dd"), if any.
   trainingDate?: string;
+  replyDeadline?: string;
 }
 
 // The current year's Applications tab. Director-only, read-only.
@@ -322,15 +324,17 @@ export function syncScheduledTimes(name: string, code: string) {
 
 // Emails an offer letter to every eligible applicant whose Sent
 // column isn't already "sent" (safe to run repeatedly). trainingDate
-// is the director-picked training date ("yyyy-mm-dd"); the backend
-// derives its weekday for the letter. sentTo are applicant names;
-// skipped entries carry the reason. Director-only.
-export function sendOfferLetters(name: string, code: string, trainingDate: string) {
+// and replyDeadline are the director-picked dates ("yyyy-mm-dd");
+// the backend derives the training weekday for the letter. sentTo
+// are applicant names; skipped entries carry the reason.
+// Director-only.
+export function sendOfferLetters(name: string, code: string, trainingDate: string, replyDeadline: string) {
   return post<Result<{ sentTo: string[]; skipped: string[] }>>({
     action: 'sendOfferLetters',
     name,
     code,
     trainingDate,
+    replyDeadline,
   });
 }
 

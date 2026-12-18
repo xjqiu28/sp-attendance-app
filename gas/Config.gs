@@ -113,7 +113,8 @@ const APPLICATIONS_HEADERS = {
 // it's ever changed. Everything below is specific to this year's
 // calendar and needs updating each summer before sending offer letters.
 const OFFER_LETTER_SENDER_NAME = 'Wendy Wong';
-const OFFER_LETTER_REPLY_DEADLINE = '6/25';
+// The reply-by date is also picked in the dashboard, like the
+// training date below — no hardcoded deadline to go stale.
 // The training DATE is not hardcoded here: the director picks it in
 // the dashboard before sending, and the weekday is derived from that
 // date (see formatTrainingDate in Applications.gs), so it can never

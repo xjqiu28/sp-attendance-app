@@ -15,7 +15,7 @@ interface ApplicationsViewProps {
   onSync: () => void;
   onUpdateApplication: SaveApplication;
   offerLettersState: ActionState;
-  onSendOfferLetters: (trainingDate: string) => void;
+  onSendOfferLetters: (trainingDate: string, replyDeadline: string) => void;
   offerRepliesState: ActionState;
   onCheckOfferReplies: () => void;
   viewMode: ViewMode;
@@ -54,23 +54,33 @@ export default function ApplicationsView({
   // backend derives its weekday for the letter. Prefilled with the
   // last date used, once the view data loads.
   const [trainingDate, setTrainingDate] = useState('');
+  const [replyDeadline, setReplyDeadline] = useState('');
 
   useEffect(() => {
     if (data?.trainingDate) {
       setTrainingDate((current) => current || data.trainingDate || '');
     }
-  }, [data?.trainingDate]);
+    if (data?.replyDeadline) {
+      setReplyDeadline((current) => current || data.replyDeadline || '');
+    }
+  }, [data?.trainingDate, data?.replyDeadline]);
 
   const trainingPreview = formatTrainingDatePreview(trainingDate);
-  const canSend = Boolean(trainingPreview) && !offerLettersState.loading;
+  const replyPreview = formatTrainingDatePreview(replyDeadline);
+  const replyAfterTraining = Boolean(trainingDate && replyDeadline && replyDeadline > trainingDate);
+  const canSend = Boolean(trainingPreview && replyPreview) && !replyAfterTraining && !offerLettersState.loading;
 
   function handleSend() {
-    if (!trainingPreview) {
+    if (!trainingPreview || !replyPreview) {
       return;
     }
 
-    if (window.confirm(`Send offer letters with training on ${trainingPreview} from 10:00am to 4:00pm?`)) {
-      onSendOfferLetters(trainingDate);
+    if (
+      window.confirm(
+        `Send offer letters with training on ${trainingPreview} from 10:00am to 4:00pm, reply by ${replyPreview}?`
+      )
+    ) {
+      onSendOfferLetters(trainingDate, replyDeadline);
     }
   }
 
@@ -90,6 +100,16 @@ export default function ApplicationsView({
           />
           {trainingPreview && <span className="applications-training-preview">{trainingPreview}</span>}
         </label>
+        <label className="applications-training-date">
+          Reply by
+          <input
+            type="date"
+            value={replyDeadline}
+            onChange={(event) => setReplyDeadline(event.target.value)}
+            aria-label="Reply by date"
+          />
+          {replyPreview && <span className="applications-training-preview">{replyPreview}</span>}
+        </label>
         <button type="button" className="tab" onClick={handleSend} disabled={!canSend}>
           {offerLettersState.loading ? 'Sending...' : 'Send Offer Letters'}
         </button>
@@ -97,6 +117,10 @@ export default function ApplicationsView({
           {offerRepliesState.loading ? 'Checking...' : 'Check Replies'}
         </button>
       </div>
+
+      {replyAfterTraining && (
+        <p className="applications-sync-message error">Reply-by date is after the training date.</p>
+      )}
 
       <div className="applications-view-toolbar-messages">
         {syncState.message && <p className="applications-sync-message success">{syncState.message}</p>}

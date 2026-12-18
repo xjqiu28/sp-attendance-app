@@ -65,7 +65,7 @@ describe('ApplicationsView', () => {
     expect(props[handler]).toHaveBeenCalledTimes(1);
   });
 
-  it('blocks sending until the director picks a training date, then confirms with its weekday', async () => {
+  it('blocks sending until the director picks training and reply-by dates, then confirms with weekdays', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     const { props } = renderView();
 
@@ -74,21 +74,35 @@ describe('ApplicationsView', () => {
     await userEvent.type(screen.getByLabelText('Training date'), '2027-06-18');
 
     expect(screen.getByText('6/18 (Friday)')).toBeInTheDocument();
+    // Still blocked until the reply-by date is picked too.
+    expect(screen.getByRole('button', { name: 'Send Offer Letters' })).toBeDisabled();
+
+    await userEvent.type(screen.getByLabelText('Reply by date'), '2027-06-11');
+
+    expect(screen.getByText('6/11 (Friday)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send Offer Letters' })).toBeEnabled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Send Offer Letters' }));
 
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('6/18 (Friday)'));
-    expect(props.onSendOfferLetters).toHaveBeenCalledWith('2027-06-18');
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('reply by 6/11 (Friday)'));
+    expect(props.onSendOfferLetters).toHaveBeenCalledWith('2027-06-18', '2027-06-11');
     confirm.mockRestore();
   });
 
-  it('prefills the last-used training date and explains a missing year tab', () => {
+  it('prefills the last-used training and reply-by dates and explains a missing year tab', () => {
     renderView({
-      data: { tabName: '2027 Applications', applications: [], tabMissing: true, trainingDate: '2027-06-18' },
+      data: {
+        tabName: '2027 Applications',
+        applications: [],
+        tabMissing: true,
+        trainingDate: '2027-06-18',
+        replyDeadline: '2027-06-11',
+      },
     });
 
     expect(screen.getByLabelText('Training date')).toHaveValue('2027-06-18');
+    expect(screen.getByLabelText('Reply by date')).toHaveValue('2027-06-11');
     expect(screen.getByText(/No "2027 Applications" tab yet/)).toBeInTheDocument();
   });
 

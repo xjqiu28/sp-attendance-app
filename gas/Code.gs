@@ -214,7 +214,7 @@ function doPost(e) {
     } else if (action === 'syncScheduledTimes') {
       output = syncScheduledTimes(submittedName, submittedPersonalCode);
     } else if (action === 'sendOfferLetters') {
-      output = sendOfferLetterEmails(submittedName, submittedPersonalCode, data.trainingDate);
+      output = sendOfferLetterEmails(submittedName, submittedPersonalCode, data.trainingDate, data.replyDeadline);
     } else if (action === 'checkOfferReplies') {
       output = checkOfferReplies(submittedName, submittedPersonalCode);
     } else if (action === 'generateReport') {

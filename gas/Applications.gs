@@ -73,16 +73,16 @@ function missingHeadersError(missing) {
 }
 
 const TRAINING_DATE_PROPERTY = 'OFFER_LETTER_TRAINING_DATE';
+const REPLY_DEADLINE_PROPERTY = 'OFFER_LETTER_REPLY_DEADLINE';
 
 /**
- * Parses the director-picked training date ("yyyy-mm-dd", from the
- * dashboard's date picker) and formats it for the offer letter with
- * its weekday derived from the calendar, e.g. "6/18 (Friday)".
- * Returns null for anything that isn't a real date in the current
- * year — a stale date from last cycle must never go out.
+ * Parses a director-picked date ("yyyy-mm-dd", from the dashboard's
+ * date pickers). Returns null for anything that isn't a real date
+ * in the current year — a stale date from last cycle must never go
+ * out in an offer letter.
  */
-function formatTrainingDate(trainingDateIso) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(trainingDateIso || '').trim());
+function parsePickedDate(isoDate) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
 
   if (!match) {
     return null;
@@ -99,9 +99,36 @@ function formatTrainingDate(trainingDateIso) {
     return null;
   }
 
+  return date;
+}
+
+/**
+ * The training date for the offer letter, with its weekday derived
+ * from the calendar, e.g. "6/18 (Friday)".
+ */
+function formatTrainingDate(trainingDateIso) {
+  const date = parsePickedDate(trainingDateIso);
+
+  if (!date) {
+    return null;
+  }
+
   const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][date.getDay()];
 
-  return `${month}/${day} (${weekday})`;
+  return `${date.getMonth() + 1}/${date.getDate()} (${weekday})`;
+}
+
+/**
+ * The reply-by deadline for the offer letter, e.g. "6/25/27".
+ */
+function formatReplyDeadline(replyDeadlineIso) {
+  const date = parsePickedDate(replyDeadlineIso);
+
+  if (!date) {
+    return null;
+  }
+
+  return `${date.getMonth() + 1}/${date.getDate()}/${String(date.getFullYear() % 100).padStart(2, '0')}`;
 }
 
 /**
@@ -184,6 +211,7 @@ function getApplicationsView(submittedName, submittedPersonalCode) {
   // Last training date the director picked, so the dashboard's date
   // picker is prefilled instead of starting blank every visit.
   const trainingDate = PropertiesService.getScriptProperties().getProperty(TRAINING_DATE_PROPERTY) || '';
+  const replyDeadline = PropertiesService.getScriptProperties().getProperty(REPLY_DEADLINE_PROPERTY) || '';
 
   // Early in the year the new tab may not exist yet — that's an
   // empty state for the dashboard to explain, not an error.
@@ -194,6 +222,7 @@ function getApplicationsView(submittedName, submittedPersonalCode) {
       applications: [],
       tabMissing: true,
       trainingDate: trainingDate,
+      replyDeadline: replyDeadline,
     };
   }
 
@@ -207,7 +236,7 @@ function getApplicationsView(submittedName, submittedPersonalCode) {
   const lastRow = sheet.getLastRow();
 
   if (lastRow < 2) {
-    return { success: true, tabName: sheet.getName(), applications: [], trainingDate: trainingDate };
+    return { success: true, tabName: sheet.getName(), applications: [], trainingDate: trainingDate, replyDeadline: replyDeadline };
   }
 
   const rows = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
@@ -217,7 +246,7 @@ function getApplicationsView(submittedName, submittedPersonalCode) {
     .filter((entry) => entry.firstName || entry.lastName)
     .sort((a, b) => a.firstName.localeCompare(b.firstName));
 
-  return { success: true, tabName: sheet.getName(), applications: applications, trainingDate: trainingDate };
+  return { success: true, tabName: sheet.getName(), applications: applications, trainingDate: trainingDate, replyDeadline: replyDeadline };
 }
 
 /**
@@ -459,13 +488,15 @@ function runScheduledApplicationsSync() {
  * anyone. Ported from the original standalone HR onboarding script
  * that this feature replaces. Director-only.
  *
- * trainingDateIso ("yyyy-mm-dd") is the training date the director
- * picked in the dashboard; the weekday in the letter is derived
- * from it. Anyone already sent, already Accept/Decline, missing a
- * required field, or sharing an email with an earlier row is
- * skipped with the reason reported, never sent an incomplete letter.
+ * trainingDateIso and replyDeadlineIso ("yyyy-mm-dd") are the
+ * training date and reply-by deadline the director picked in the
+ * dashboard; the training weekday in the letter is derived from
+ * the picked date. Anyone already sent, already Accept/Decline,
+ * missing a required field, or sharing an email with an earlier
+ * row is skipped with the reason reported, never sent an
+ * incomplete letter.
  */
-function sendOfferLetterEmails(submittedName, submittedPersonalCode, trainingDateIso) {
+function sendOfferLetterEmails(submittedName, submittedPersonalCode, trainingDateIso, replyDeadlineIso) {
   const auth = authorizeDirector(submittedName, submittedPersonalCode);
 
   if (!auth.authorized) {
@@ -478,6 +509,22 @@ function sendOfferLetterEmails(submittedName, submittedPersonalCode, trainingDat
     return {
       success: false,
       error: 'Pick this year\'s training date in the dashboard before sending offer letters.',
+    };
+  }
+
+  const replyDeadline = formatReplyDeadline(replyDeadlineIso);
+
+  if (!replyDeadline) {
+    return {
+      success: false,
+      error: 'Pick this year\'s reply-by date in the dashboard before sending offer letters.',
+    };
+  }
+
+  if (parsePickedDate(replyDeadlineIso) > parsePickedDate(trainingDateIso)) {
+    return {
+      success: false,
+      error: 'The reply-by date is after the training date. Pick a reply-by date on or before training.',
     };
   }
 
@@ -498,6 +545,7 @@ function sendOfferLetterEmails(submittedName, submittedPersonalCode, trainingDat
 
   // Remember the picked date so the dashboard prefills it next time.
   PropertiesService.getScriptProperties().setProperty(TRAINING_DATE_PROPERTY, String(trainingDateIso).trim());
+  PropertiesService.getScriptProperties().setProperty(REPLY_DEADLINE_PROPERTY, String(replyDeadlineIso).trim());
 
   const lastRow = sheet.getLastRow();
 
@@ -507,7 +555,6 @@ function sendOfferLetterEmails(submittedName, submittedPersonalCode, trainingDat
 
   const rows = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
   const year = new Date().getFullYear();
-  const yearSuffix = year % 100;
 
   const sentTo = [];
   const skipped = [];
@@ -591,7 +638,7 @@ function sendOfferLetterEmails(submittedName, submittedPersonalCode, trainingDat
       Volunteer Hours per Week: ${volunteerHours}
       Missing Documents: ${missingDocuments}
 
-      If you would like to accept this position, please reply to this email by ${OFFER_LETTER_REPLY_DEADLINE}/${yearSuffix} (Choices: Accept or Decline). Please be professional and do not discuss your salary with others.
+      If you would like to accept this position, please reply to this email by ${replyDeadline} (Choices: Accept or Decline). Please be professional and do not discuss your salary with others.
 
       Please reserve ${trainingDate} from ${OFFER_LETTER_TRAINING_TIME} for job-related training at ${OFFER_LETTER_TRAINING_LOCATION}. Lunch will be provided.
 
