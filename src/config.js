@@ -6,5 +6,7 @@ export const REQUEST_TIMEOUT_MS = 20000; // 20 seconds
 
 // Set to 'dev' in the dev repo's own copy of this file (alongside its
 // own WEB_APP_URL) so the running app can show which environment it's
-// talking to — see the .env-badge in App.jsx.
-export const ENVIRONMENT = 'production';
+// talking to — see the .env-badge in AppHeader/Sidebar. PR preview
+// builds override it via VITE_ENVIRONMENT (pr-preview.yml) so a
+// preview never looks like the real site.
+export const ENVIRONMENT = import.meta.env.VITE_ENVIRONMENT || 'production';
