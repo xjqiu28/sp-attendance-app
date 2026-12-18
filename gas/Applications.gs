@@ -223,12 +223,18 @@ function getApplicationsView(submittedName, submittedPersonalCode) {
     return { success: false, error: error.message };
   }
 
-  // Last training date the director picked, so the dashboard's date
-  // picker is prefilled instead of starting blank every visit.
-  const trainingDate = PropertiesService.getScriptProperties().getProperty(TRAINING_DATE_PROPERTY) || '';
-  const replyDeadline = PropertiesService.getScriptProperties().getProperty(REPLY_DEADLINE_PROPERTY) || '';
-  const w4Deadline = PropertiesService.getScriptProperties().getProperty(W4_SS_DEADLINE_PROPERTY) || '';
-  const referenceDeadline = PropertiesService.getScriptProperties().getProperty(REFERENCE_DEADLINE_PROPERTY) || '';
+  // Last dates the director picked, so the dashboard's date pickers
+  // are prefilled instead of starting blank every visit. Dates from
+  // a previous year are dropped: this runs every year, and last
+  // cycle's dates must never prefill (or go out) in a new cycle.
+  const storedDate = (property) => {
+    const value = PropertiesService.getScriptProperties().getProperty(property) || '';
+    return parsePickedDate(value) ? value : '';
+  };
+  const trainingDate = storedDate(TRAINING_DATE_PROPERTY);
+  const replyDeadline = storedDate(REPLY_DEADLINE_PROPERTY);
+  const w4Deadline = storedDate(W4_SS_DEADLINE_PROPERTY);
+  const referenceDeadline = storedDate(REFERENCE_DEADLINE_PROPERTY);
 
   // Early in the year the new tab may not exist yet — that's an
   // empty state for the dashboard to explain, not an error.

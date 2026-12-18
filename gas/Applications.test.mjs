@@ -121,6 +121,21 @@ describe('Applications year rollover (Feb 2027)', () => {
     expect(sentMail).toEqual([]);
   });
 
+  it('does not prefill last cycle\'s picked dates in a new year', () => {
+    const { ctx, properties } = loadBackend({
+      tabs: { '2027 Applications': makeSheet('2027 Applications', [HEADERS]) },
+    });
+    properties.OFFER_LETTER_TRAINING_DATE = '2026-06-19';
+    properties.OFFER_LETTER_REPLY_DEADLINE = '2026-06-12';
+    properties.OFFER_LETTER_W4_SS_DEADLINE = '2026-06-05';
+    properties.OFFER_LETTER_REFERENCE_DEADLINE = '2026-06-26';
+    const result = ctx.getApplicationsView('Director', 'code');
+    expect(result.trainingDate).toBe('');
+    expect(result.replyDeadline).toBe('');
+    expect(result.w4Deadline).toBe('');
+    expect(result.referenceDeadline).toBe('');
+  });
+
   it('errors clearly when required headers are missing', () => {
     const { ctx } = loadBackend({
       tabs: { '2027 Applications': makeSheet('2027 Applications', [['First Name', 'Last Name'], ['Ada', 'Lovelace']]) },
