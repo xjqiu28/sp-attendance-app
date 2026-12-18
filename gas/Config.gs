@@ -113,10 +113,14 @@ const APPLICATIONS_HEADERS = {
 // it's ever changed. Everything below is specific to this year's
 // calendar and needs updating each summer before sending offer letters.
 const OFFER_LETTER_SENDER_NAME = 'Wendy Wong';
-const OFFER_LETTER_REPLY_DEADLINE = '6/25';
-const OFFER_LETTER_TRAINING_DATE = '6/19 (Friday) from 10:00am to 4:00pm';
+// The reply-by date is also picked in the dashboard, like the
+// training date below — no hardcoded deadline to go stale.
+// The training DATE is not hardcoded here: the director picks it in
+// the dashboard before sending, and the weekday is derived from that
+// date (see formatTrainingDate in Applications.gs), so it can never
+// drift out of sync with the calendar year to year.
+const OFFER_LETTER_TRAINING_TIME = '10:00am to 4:00pm';
 const OFFER_LETTER_TRAINING_LOCATION = '4300 171st Street, Flushing, NY 11358 (Logos Community Church)';
-const OFFER_LETTER_W4_SS_DEADLINE = '6/5';
-const OFFER_LETTER_REFERENCE_DEADLINE = '6/26';
-const OFFER_LETTER_MISSING_DOCS_DEADLINE = '6/26';
+// The W-4/SS and reference/missing-docs deadlines are likewise
+// director-picked in the dashboard — nothing date-like hardcoded.
 const OFFER_LETTER_ATTENDANCE_FORM_URL = 'https://forms.gle/GwwXfUto9JrbBrxr6';
