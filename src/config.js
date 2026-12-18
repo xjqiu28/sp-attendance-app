@@ -1,5 +1,8 @@
-// Paste your deployed Apps Script Web App URL here:
+// Deployed Apps Script Web App URL. PR preview / staging builds
+// override it via VITE_WEB_APP_URL so they can point at a staging
+// Apps Script deployment instead of production.
 export const WEB_APP_URL =
+  import.meta.env.VITE_WEB_APP_URL ||
   'https://script.google.com/macros/s/AKfycbyiKasAHQVaTZWMROTFV88caPB7jGAtDecnbTj3MVZdAqZs8x9YCcFEkKbwKIiLWOtZEg/exec';
 
 export const REQUEST_TIMEOUT_MS = 20000; // 20 seconds
